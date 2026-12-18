@@ -1,0 +1,434 @@
+import { useState } from "react";
+import { API_BASE } from "../../hangSo";
+import {
+  formatDateInput,
+  formatTimeInput,
+  parseISODateTimeInput,
+} from "../../tienich/ngayGio";
+import ModalSuaHoaDon from "./ModalSuaHoaDon";
+
+function TrangDoanhThu({ bills, tables, products, onRefresh }) {
+  const [editingBill, setEditingBill] = useState(null);
+  const [editBillStartDate, setEditBillStartDate] = useState("");
+  const [editBillStartTime, setEditBillStartTime] = useState("");
+  const [editBillEndDate, setEditBillEndDate] = useState("");
+  const [editBillEndTime, setEditBillEndTime] = useState("");
+  const [editBillItems, setEditBillItems] = useState([]);
+  const [productToAdd, setProductToAdd] = useState("");
+
+  const updateEditBillItemQuantity = (targetItem, delta) => {
+    setEditBillItems((prev) =>
+      prev
+        .map((item) => {
+          const isSame =
+            targetItem.productId != null
+              ? item.productId === targetItem.productId
+              : item.productId == null && item.name === targetItem.name;
+          if (isSame) {
+            return { ...item, quantity: item.quantity + delta };
+          }
+          return item;
+        })
+        .filter((item) => item.quantity > 0),
+    );
+  };
+
+  const handleAddEditBillItem = () => {
+    if (!productToAdd) return;
+    const product = products.find((p) => p.id === parseInt(productToAdd, 10));
+    if (!product) return;
+
+    setEditBillItems((prev) => {
+      const existing = prev.find((item) => item.productId === product.id);
+      if (existing) {
+        return prev.map((item) =>
+          item.productId === product.id
+            ? { ...item, quantity: item.quantity + 1 }
+            : item,
+        );
+      }
+      return [
+        ...prev,
+        {
+          productId: product.id,
+          name: product.name,
+          price: product.price,
+          quantity: 1,
+        },
+      ];
+    });
+    setProductToAdd("");
+  };
+
+  let computedDuration = 0;
+  let computedTableFee = 0;
+  let computedItemsTotal = 0;
+  let computedTotalAmount = 0;
+
+  if (editingBill) {
+    const sDate = parseISODateTimeInput(editBillStartDate, editBillStartTime);
+    const eDate = parseISODateTimeInput(editBillEndDate, editBillEndTime);
+
+    if (sDate && eDate && eDate >= sDate) {
+      computedDuration = Math.max(0, (eDate - sDate) / (1000 * 60 * 60));
+    }
+
+    const currentTable = tables.find((t) => t.name === editingBill.tableName);
+    const rate =
+      editingBill.hourlyRate != null
+        ? editingBill.hourlyRate
+        : currentTable
+          ? currentTable.hourly_rate
+          : Number(editingBill.durationHours) > 0
+            ? Math.round(editingBill.tableFee / Number(editingBill.durationHours))
+            : editingBill.tableName.includes("VIP")
+              ? 100000
+              : 60000;
+    computedTableFee = Math.round(computedDuration * rate);
+
+    computedItemsTotal = editBillItems.reduce(
+      (sum, item) => sum + item.price * item.quantity,
+      0,
+    );
+    computedTotalAmount = computedTableFee + computedItemsTotal;
+  }
+
+  const handleUpdateBill = async () => {
+    if (!editingBill) return;
+
+    const sDate = parseISODateTimeInput(editBillStartDate, editBillStartTime);
+    const eDate = parseISODateTimeInput(editBillEndDate, editBillEndTime);
+
+    if (!sDate || !eDate) {
+      alert("Vui lòng nhập đầy đủ ngày và giờ hợp lệ!");
+      return;
+    }
+    if (eDate < sDate) {
+      alert("Thời gian ra không được nhỏ hơn thời gian vào!");
+      return;
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/api/bills/${editingBill.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          startTime: sDate.toISOString(),
+          endTime: eDate.toISOString(),
+          items: editBillItems,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setEditingBill(null);
+        onRefresh();
+      } else {
+        alert(data.message || "Lỗi cập nhật hóa đơn");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Không thể kết nối máy chủ!");
+    }
+  };
+
+  return (
+    <div>
+      <div style={{ marginBottom: "20px" }}>
+        <h1
+          style={{
+            margin: 0,
+            fontSize: "22px",
+            color: "var(--text-main)",
+          }}
+        >
+          Doanh thu & Hóa đơn
+        </h1>
+        <p
+          style={{
+            margin: "5px 0 0",
+            fontSize: "12px",
+            color: "var(--text-sub)",
+          }}
+        >
+          Tổng hợp và phân tách chi tiết nguồn thu nhập
+        </p>
+      </div>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(4, 1fr)",
+          gap: "15px",
+          marginBottom: "25px",
+        }}
+      >
+        <div
+          style={{
+            background: "var(--bg-card)",
+            padding: "18px 15px",
+            borderRadius: "10px",
+            border: "1px solid var(--border-color)",
+          }}
+        >
+          <small
+            style={{
+              color: "var(--text-sub)",
+              fontSize: "11px",
+              fontWeight: "600",
+            }}
+          >
+            TỔNG SỐ HÓA ĐƠN
+          </small>
+          <h2
+            style={{
+              margin: "8px 0 0",
+              fontSize: "22px",
+              color: "var(--text-main)",
+            }}
+          >
+            {bills.length} đơn
+          </h2>
+        </div>
+        <div
+          style={{
+            background: "var(--bg-card)",
+            padding: "18px 15px",
+            borderRadius: "10px",
+            border: "1px solid var(--border-color)",
+          }}
+        >
+          <small
+            style={{
+              color: "var(--text-sub)",
+              fontSize: "11px",
+              fontWeight: "600",
+            }}
+          >
+            DOANH THU TIỀN GIỜ
+          </small>
+          <h2
+            style={{
+              margin: "8px 0 0",
+              fontSize: "22px",
+              color: "#0f766e",
+            }}
+          >
+            {bills
+              .reduce((sum, b) => sum + (b.tableFee || 0), 0)
+              .toLocaleString()}
+            đ
+          </h2>
+        </div>
+        <div
+          style={{
+            background: "var(--bg-card)",
+            padding: "18px 15px",
+            borderRadius: "10px",
+            border: "1px solid var(--border-color)",
+          }}
+        >
+          <small
+            style={{
+              color: "var(--text-sub)",
+              fontSize: "11px",
+              fontWeight: "600",
+            }}
+          >
+            DOANH THU ĐỒ ĂN/NƯỚC
+          </small>
+          <h2
+            style={{
+              margin: "8px 0 0",
+              fontSize: "22px",
+              color: "#b45309",
+            }}
+          >
+            {bills
+              .reduce((sum, b) => sum + (b.itemsTotal || 0), 0)
+              .toLocaleString()}
+            đ
+          </h2>
+        </div>
+        <div
+          style={{
+            background: "var(--bg-card)",
+            padding: "18px 15px",
+            borderRadius: "10px",
+            border: "1px solid var(--border-color)",
+            borderBottom: "4px solid #0b4f9c",
+          }}
+        >
+          <small
+            style={{
+              color: "var(--text-sub)",
+              fontSize: "11px",
+              fontWeight: "600",
+            }}
+          >
+            TỔNG DOANH THU
+          </small>
+          <h2
+            style={{
+              margin: "8px 0 0",
+              fontSize: "22px",
+              color: "#0b4f9c",
+            }}
+          >
+            {bills
+              .reduce((sum, b) => sum + (b.totalAmount || 0), 0)
+              .toLocaleString()}
+            đ
+          </h2>
+        </div>
+      </div>
+
+      <div
+        style={{
+          background: "var(--bg-card)",
+          borderRadius: "10px",
+          border: "1px solid var(--border-color)",
+          overflow: "hidden",
+        }}
+      >
+        <div
+          style={{
+            padding: "15px 20px",
+            background: "var(--bg-sub)",
+            borderBottom: "1px solid var(--border-color)",
+            fontWeight: "600",
+            fontSize: "13px",
+            color: "var(--text-main)",
+          }}
+        >
+          Lịch sử hóa đơn gần đây
+        </div>
+        <div
+          style={{
+            padding: "10px 20px",
+            display: "grid",
+            gap: "10px",
+            maxHeight: "400px",
+            overflowY: "auto",
+          }}
+        >
+          {bills
+            .slice()
+            .reverse()
+            .map((b) => (
+              <div
+                key={b.id}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  padding: "12px",
+                  border: "1px solid var(--border-color)",
+                  borderRadius: "8px",
+                }}
+              >
+                <div>
+                  <strong
+                    style={{
+                      fontSize: "14px",
+                      color: "var(--text-main)",
+                    }}
+                  >
+                    {b.tableName}
+                  </strong>
+                  <div
+                    style={{
+                      fontSize: "11px",
+                      color: "var(--text-muted)",
+                      marginTop: "4px",
+                    }}
+                  >
+                    {new Date(b.endTime).toLocaleString("vi-VN")}
+                  </div>
+                </div>
+                <div
+                  style={{
+                    textAlign: "right",
+                    display: "flex",
+                    gap: "15px",
+                    alignItems: "center",
+                  }}
+                >
+                  <div style={{ textAlign: "right", marginRight: "10px" }}>
+                    <div
+                      style={{
+                        fontSize: "11px",
+                        color: "var(--text-muted)",
+                      }}
+                    >
+                      Giờ: {(b.tableFee || 0).toLocaleString()}đ | Món:{" "}
+                      {(b.itemsTotal || 0).toLocaleString()}đ
+                    </div>
+                    <strong style={{ color: "#0b4f9c", fontSize: "15px" }}>
+                      {b.totalAmount.toLocaleString()}đ
+                    </strong>
+                  </div>
+                  <button
+                    className="secondary"
+                    style={{ padding: "6px 12px", fontSize: "11px" }}
+                    onClick={() => {
+                      setEditingBill(b);
+                      setEditBillItems([...b.items]);
+                      const s = new Date(b.startTime);
+                      setEditBillStartDate(formatDateInput(s));
+                      setEditBillStartTime(formatTimeInput(s));
+                      const e = new Date(b.endTime);
+                      setEditBillEndDate(formatDateInput(e));
+                      setEditBillEndTime(formatTimeInput(e));
+                    }}
+                  >
+                    Chi tiết / Sửa
+                  </button>
+                </div>
+              </div>
+            ))}
+          {bills.length === 0 && (
+            <p
+              style={{
+                textAlign: "center",
+                color: "var(--text-muted)",
+                fontSize: "12px",
+                padding: "20px 0",
+              }}
+            >
+              Chưa có hóa đơn nào.
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* MODAL CHI TIẾT / SỬA HÓA ĐƠN CỦA TAB DOANH THU */}
+      {editingBill && (
+        <ModalSuaHoaDon
+          computedDuration={computedDuration}
+          computedItemsTotal={computedItemsTotal}
+          computedTableFee={computedTableFee}
+          computedTotalAmount={computedTotalAmount}
+          editBillEndDate={editBillEndDate}
+          editBillEndTime={editBillEndTime}
+          editBillItems={editBillItems}
+          editBillStartDate={editBillStartDate}
+          editBillStartTime={editBillStartTime}
+          editingBill={editingBill}
+          handleAddEditBillItem={handleAddEditBillItem}
+          handleUpdateBill={handleUpdateBill}
+          productToAdd={productToAdd}
+          products={products}
+          setEditBillEndDate={setEditBillEndDate}
+          setEditBillEndTime={setEditBillEndTime}
+          setEditBillStartDate={setEditBillStartDate}
+          setEditBillStartTime={setEditBillStartTime}
+          setEditingBill={setEditingBill}
+          setProductToAdd={setProductToAdd}
+          updateEditBillItemQuantity={updateEditBillItemQuantity}
+        />
+      )}
+    </div>
+  );
+}
+
+export default TrangDoanhThu;

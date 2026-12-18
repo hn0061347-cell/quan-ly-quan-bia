@@ -1,0 +1,580 @@
+import { useState } from "react";
+import BieuTuong from "../../thanhphan/BieuTuong";
+import { API_BASE } from "../../hangSo";
+import {
+  formatDateInput,
+  formatDateVN,
+  formatTimeInput,
+  parseISODateTimeInput,
+  parseVNDateTime,
+} from "../../tienich/ngayGio";
+import ModalGoiMon from "./ModalGoiMon";
+import ModalHoaDon from "./ModalHoaDon";
+import ModalSuaGioVao from "./ModalSuaGioVao";
+import ModalThanhToan from "./ModalThanhToan";
+import ModalThemSuaBan from "./ModalThemSuaBan";
+
+function TrangQuanLyBan({
+  tables,
+  allTables,
+  products,
+  categories,
+  canEdit = false,
+  now,
+  onRefresh,
+  onUpdateTable,
+}) {
+  const [showTableModal, setShowTableModal] = useState(false);
+  const [editingTable, setEditingTable] = useState(null);
+  const [tableForm, setTableForm] = useState({ name: "", hourly_rate: 60 });
+
+  const [editTableTime, setEditTableTime] = useState(null);
+  const [newStartDateInput, setNewStartDateInput] = useState("");
+  const [newStartTimeInput, setNewStartTimeInput] = useState("");
+
+  const [checkoutTable, setCheckoutTable] = useState(null);
+  const [checkoutStartDate, setCheckoutStartDate] = useState("");
+  const [checkoutStartTime, setCheckoutStartTime] = useState("");
+  const [checkoutEndDate, setCheckoutEndDate] = useState("");
+  const [checkoutEndTime, setCheckoutEndTime] = useState("");
+
+  const [showBill, setShowBill] = useState(false);
+  const [billData, setBillData] = useState(null);
+
+  const [activeOrderTableId, setActiveOrderTableId] = useState(null);
+  const activeOrderTable =
+    allTables.find(
+      (t) => t.id === activeOrderTableId && t.status === "occupied",
+    ) || null;
+  const setActiveOrderTable = (tableOrNull) =>
+    setActiveOrderTableId(tableOrNull ? tableOrNull.id : null);
+
+  const [orderInputs, setOrderInputs] = useState({});
+  const [orderSearchQuery, setOrderSearchQuery] = useState("");
+  const [orderCategoryFilter, setOrderCategoryFilter] = useState("Tất cả");
+
+  const formatElapsedTime = (startTime) => {
+    if (!startTime) return "00:00:00";
+    const diff = Math.floor((now - new Date(startTime)) / 1000);
+    if (diff < 0) return "00:00:00";
+    const hours = Math.floor(diff / 3600);
+    const minutes = Math.floor((diff % 3600) / 60);
+    const seconds = (diff % 3600) % 60;
+    return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(
+      2,
+      "0",
+    )}:${String(seconds).padStart(2, "0")}`;
+  };
+
+  const handleSaveTable = async () => {
+    if (!tableForm.name) {
+      alert("Vui lòng nhập tên bàn!");
+      return;
+    }
+    const url = editingTable
+      ? `${API_BASE}/api/tables/${editingTable.id}`
+      : `${API_BASE}/api/tables`;
+    const method = editingTable ? "PUT" : "POST";
+
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: tableForm.name,
+          hourly_rate: Number(tableForm.hourly_rate) * 1000,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setShowTableModal(false);
+        setEditingTable(null);
+        setTableForm({ name: "", hourly_rate: 60 });
+        onRefresh();
+      } else {
+        alert(data.message || "Có lỗi xảy ra!");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Không thể kết nối máy chủ!");
+    }
+  };
+
+  const handleDeleteTable = async (id, name) => {
+    if (!window.confirm(`Bạn có chắc chắn muốn xóa bàn "${name}"?`)) return;
+    try {
+      const res = await fetch(`${API_BASE}/api/tables/${id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        onRefresh();
+      } else {
+        alert(data.message || "Không thể xóa bàn này!");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Không thể kết nối máy chủ!");
+    }
+  };
+
+  const handleOpenTable = async (id, e) => {
+    e.stopPropagation();
+    try {
+      const res = await fetch(`${API_BASE}/api/tables/${id}/open`, {
+        method: "POST",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        onRefresh();
+      } else {
+        alert(data.message || "Không thể mở bàn!");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Không thể kết nối máy chủ!");
+    }
+  };
+
+  const handleUpdateStartTime = async () => {
+    if (!editTableTime) return;
+    const updatedDate = parseISODateTimeInput(
+      newStartDateInput,
+      newStartTimeInput,
+    );
+    if (!updatedDate) {
+      alert("Vui lòng chọn ngày và giờ bắt đầu hợp lệ!");
+      return;
+    }
+
+    try {
+      const res = await fetch(
+        `${API_BASE}/api/tables/${editTableTime.id}/time`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ startTime: updatedDate.toISOString() }),
+        },
+      );
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setEditTableTime(null);
+        onRefresh();
+      } else {
+        alert(data.message || "Không thể cập nhật giờ vào!");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Không thể kết nối máy chủ!");
+    }
+  };
+
+  const handleConfirmCheckout = async () => {
+    if (!checkoutTable) return;
+    const sDate = parseVNDateTime(checkoutStartDate, checkoutStartTime);
+    const eDate = parseVNDateTime(checkoutEndDate, checkoutEndTime);
+
+    if (!sDate || !eDate) {
+      alert(
+        "Ngày hoặc giờ nhập chưa đúng định dạng!\nVui lòng nhập Ngày: DD/MM/YYYY và Giờ: HH:mm.",
+      );
+      return;
+    }
+    if (eDate < sDate) {
+      alert("Thời gian ra không được nhỏ hơn thời gian vào!");
+      return;
+    }
+
+    try {
+      const res = await fetch(
+        `${API_BASE}/api/tables/${checkoutTable.id}/close`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            customStartTime: sDate.toISOString(),
+            customEndTime: eDate.toISOString(),
+          }),
+        },
+      );
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setCheckoutTable(null);
+        setBillData(data.bill);
+        setShowBill(true);
+        onRefresh();
+      } else {
+        alert(data.message || "Không thể thanh toán bàn này!");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Không thể kết nối máy chủ!");
+    }
+  };
+
+  const handleAddOrder = async (productId, quantity) => {
+    if (!activeOrderTable) return;
+    try {
+      const res = await fetch(
+        `${API_BASE}/api/tables/${activeOrderTable.id}/order`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ productId, quantity }),
+        },
+      );
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        onUpdateTable(data.table);
+        onRefresh();
+      } else {
+        alert(data.message || "Không thể cập nhật món!");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Không thể kết nối máy chủ!");
+    }
+  };
+
+  const handleOrderInputChange = (productId, value) => {
+    setOrderInputs((prev) => ({ ...prev, [productId]: value }));
+  };
+
+  const updateQuantityInput = (productId, delta) => {
+    setOrderInputs((prev) => {
+      const currentVal =
+        prev[productId] !== undefined && prev[productId] !== ""
+          ? parseInt(prev[productId], 10)
+          : 1;
+      const newVal = Math.max(1, currentVal + delta);
+      return { ...prev, [productId]: newVal };
+    });
+  };
+
+  const handleAddOrderClick = (productId) => {
+    const val = orderInputs[productId];
+    const qty = val && val !== "" ? parseInt(val, 10) : 1;
+    if (!Number.isInteger(qty) || qty <= 0) return;
+    handleAddOrder(productId, qty);
+    setOrderInputs((prev) => ({ ...prev, [productId]: "" }));
+  };
+
+  return (
+    <>
+      <div className="title-row">
+        <div>
+          <p className="eyebrow">VẬN HÀNH TRỰC TIẾP</p>
+          <h1>Quản lý bàn & Gọi món nhanh</h1>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: "15px" }}>
+          {canEdit && (
+            <button
+              className="primary"
+              onClick={() => {
+                setEditingTable(null);
+                setTableForm({ name: "", hourly_rate: 60 });
+                setShowTableModal(true);
+              }}
+              style={{ padding: "8px 14px", fontSize: "12px" }}
+            >
+              <BieuTuong name="plus" size={16} /> Thêm bàn mới
+            </button>
+          )}
+          <div
+            style={{
+              textAlign: "right",
+              color: "var(--text-sub)",
+              fontSize: "13px",
+              fontWeight: "500",
+            }}
+          >
+            <span>
+              {now.toLocaleDateString("vi-VN", {
+                weekday: "long",
+                year: "numeric",
+                month: "long",
+                day: "numeric",
+              })}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className="table-grid">
+        {tables.map((table) => {
+          const itemsTotal = table.items
+            ? table.items.reduce(
+                (sum, item) => sum + item.price * item.quantity,
+                0,
+              )
+            : 0;
+          return (
+            <article className={`table-card ${table.status}`} key={table.id}>
+              <div
+                className="card-top"
+                style={{ justifyContent: "space-between" }}
+              >
+                <div style={{ display: "flex", alignItems: "center" }}>
+                  <span className="table-number">
+                    {String(table.id).padStart(2, "0")}
+                  </span>
+                  <span className={`status-pill ${table.status}`}>
+                    <i></i>
+                    {table.status === "available" ? "Sẵn sàng" : "Đang chơi"}
+                  </span>
+                </div>
+                {canEdit && table.status === "available" && (
+                  <div style={{ display: "flex", gap: "4px" }}>
+                    <button
+                      onClick={() => {
+                        setEditingTable(table);
+                        setTableForm({
+                          name: table.name,
+                          hourly_rate: table.hourly_rate / 1000,
+                        });
+                        setShowTableModal(true);
+                      }}
+                      style={{
+                        border: 0,
+                        background: "transparent",
+                        color: "var(--text-sub)",
+                        cursor: "pointer",
+                        padding: "2px",
+                      }}
+                      title="Sửa tên / giá bàn"
+                    >
+                      <BieuTuong name="edit" size={14} />
+                    </button>
+                    <button
+                      onClick={() => handleDeleteTable(table.id, table.name)}
+                      style={{
+                        border: 0,
+                        background: "transparent",
+                        color: "#dc2626",
+                        cursor: "pointer",
+                        padding: "2px",
+                      }}
+                      title="Xóa bàn"
+                    >
+                      <BieuTuong name="trash" size={14} />
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className="card-info">
+                <div>
+                  <small>BÀN</small>
+                  <strong>{table.name}</strong>
+                </div>
+                <div className="card-value">
+                  <small>ĐƠN GIÁ</small>
+                  <strong>{table.hourly_rate.toLocaleString()}đ/h</strong>
+                </div>
+              </div>
+
+              {table.status === "occupied" && (
+                <div
+                  style={{
+                    padding: "8px 12px",
+                    background: "var(--bg-sub)",
+                    borderTop: "1px solid var(--border-color)",
+                    fontSize: "11px",
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      marginBottom: "4px",
+                      alignItems: "center",
+                    }}
+                  >
+                    <span style={{ color: "var(--text-sub)" }}>Giờ vào:</span>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "6px",
+                      }}
+                    >
+                      <strong style={{ color: "var(--text-main)" }}>
+                        {table.startTime
+                          ? new Date(table.startTime).toLocaleTimeString(
+                              "vi-VN",
+                              {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              },
+                            )
+                          : ""}
+                      </strong>
+                      <button
+                        className="secondary"
+                        style={{ padding: "2px 6px", fontSize: "11px" }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditTableTime(table);
+                          const d = new Date(table.startTime || new Date());
+                          setNewStartDateInput(formatDateInput(d));
+                          setNewStartTimeInput(formatTimeInput(d));
+                        }}
+                      >
+                        Sửa giờ
+                      </button>
+                    </div>
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      marginBottom: "6px",
+                    }}
+                  >
+                    <span style={{ color: "var(--text-sub)" }}>
+                      Thời gian chơi:
+                    </span>
+                    <strong
+                      style={{
+                        color: "#c84f5b",
+                        fontFamily: "monospace",
+                      }}
+                    >
+                      {formatElapsedTime(table.startTime)}
+                    </strong>
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      borderTop: "1px dashed var(--border-dashed)",
+                      paddingTop: "4px",
+                    }}
+                  >
+                    <span style={{ color: "var(--text-sub)" }}>
+                      Đồ ăn/Nước:
+                    </span>
+                    <strong style={{ color: "#0b4f9c" }}>
+                      {itemsTotal.toLocaleString()}đ
+                    </strong>
+                  </div>
+                </div>
+              )}
+
+              <div className="card-bottom">
+                {table.status === "available" ? (
+                  <button
+                    className="open"
+                    onClick={(e) => handleOpenTable(table.id, e)}
+                  >
+                    <BieuTuong name="plus" size={17} /> Mở bàn
+                  </button>
+                ) : (
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: "5px",
+                      width: "100%",
+                    }}
+                  >
+                    <button
+                      className="secondary"
+                      style={{
+                        flex: 1,
+                        padding: "6px",
+                        fontSize: "11px",
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveOrderTable(table);
+                      }}
+                    >
+                      + Gọi món
+                    </button>
+                    <button
+                      className="checkout"
+                      style={{ flex: 1 }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setCheckoutTable(table);
+                        const s = new Date(table.startTime || new Date());
+                        setCheckoutStartDate(formatDateVN(s));
+                        setCheckoutStartTime(formatTimeInput(s));
+                        const eDate = new Date();
+                        setCheckoutEndDate(formatDateVN(eDate));
+                        setCheckoutEndTime(formatTimeInput(eDate));
+                      }}
+                    >
+                      Thanh toán
+                    </button>
+                  </div>
+                )}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+
+      {/* CÁC MODAL CỦA TAB QUẢN LÝ BÀN */}
+      {showTableModal && (
+        <ModalThemSuaBan
+          editingTable={editingTable}
+          handleSaveTable={handleSaveTable}
+          setShowTableModal={setShowTableModal}
+          setTableForm={setTableForm}
+          tableForm={tableForm}
+        />
+      )}
+
+      {editTableTime && (
+        <ModalSuaGioVao
+          editTableTime={editTableTime}
+          handleUpdateStartTime={handleUpdateStartTime}
+          newStartDateInput={newStartDateInput}
+          newStartTimeInput={newStartTimeInput}
+          setEditTableTime={setEditTableTime}
+          setNewStartDateInput={setNewStartDateInput}
+          setNewStartTimeInput={setNewStartTimeInput}
+        />
+      )}
+
+      {checkoutTable && (
+        <ModalThanhToan
+          checkoutEndDate={checkoutEndDate}
+          checkoutEndTime={checkoutEndTime}
+          checkoutStartDate={checkoutStartDate}
+          checkoutStartTime={checkoutStartTime}
+          checkoutTable={checkoutTable}
+          handleConfirmCheckout={handleConfirmCheckout}
+          setCheckoutEndDate={setCheckoutEndDate}
+          setCheckoutEndTime={setCheckoutEndTime}
+          setCheckoutStartDate={setCheckoutStartDate}
+          setCheckoutStartTime={setCheckoutStartTime}
+          setCheckoutTable={setCheckoutTable}
+        />
+      )}
+
+      {showBill && billData && (
+        <ModalHoaDon billData={billData} setShowBill={setShowBill} />
+      )}
+
+      {activeOrderTable && (
+        <ModalGoiMon
+          activeOrderTable={activeOrderTable}
+          categories={categories}
+          handleAddOrderClick={handleAddOrderClick}
+          handleOrderInputChange={handleOrderInputChange}
+          orderCategoryFilter={orderCategoryFilter}
+          orderInputs={orderInputs}
+          orderSearchQuery={orderSearchQuery}
+          products={products}
+          setActiveOrderTable={setActiveOrderTable}
+          setOrderCategoryFilter={setOrderCategoryFilter}
+          setOrderSearchQuery={setOrderSearchQuery}
+          updateQuantityInput={updateQuantityInput}
+        />
+      )}
+    </>
+  );
+}
+
+export default TrangQuanLyBan;
