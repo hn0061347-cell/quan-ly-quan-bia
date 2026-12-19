@@ -6,6 +6,7 @@ import {
   formatTimeInput,
   parseISODateTimeInput,
 } from "../../tienich/ngayGio";
+import ModalChuyenBan from "./ModalChuyenBan";
 import ModalGoiMon from "./ModalGoiMon";
 import ModalHoaDon from "./ModalHoaDon";
 import ModalSuaGioVao from "./ModalSuaGioVao";
@@ -36,6 +37,8 @@ function TrangQuanLyBan({
   const [checkoutEndDate, setCheckoutEndDate] = useState("");
   const [checkoutEndTime, setCheckoutEndTime] = useState("");
   const [checkoutTimeEdited, setCheckoutTimeEdited] = useState(false);
+  const [transferTable, setTransferTable] = useState(null);
+  const [targetTableId, setTargetTableId] = useState(null);
   const [busy, setBusy] = useState(false);
 
   const [showBill, setShowBill] = useState(false);
@@ -168,6 +171,34 @@ function TrangQuanLyBan({
         onRefresh();
       } else {
         alert(data.message || "Không thể hủy mở bàn!");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Không thể kết nối máy chủ!");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleConfirmTransfer = async () => {
+    if (!transferTable || !targetTableId || busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch(
+        `${API_BASE}/api/tables/${transferTable.id}/transfer`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ targetTableId }),
+        },
+      );
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setTransferTable(null);
+        setTargetTableId(null);
+        onRefresh();
+      } else {
+        alert(data.message || "Không thể chuyển bàn!");
       }
     } catch (err) {
       console.error(err);
@@ -413,22 +444,47 @@ function TrangQuanLyBan({
                   </div>
                 )}
                 {table.status === "occupied" && (
-                  <button
-                    disabled={busy}
-                    onClick={(e) => handleCancelTable(table, e)}
-                    title="Hủy mở bàn (hoàn kho, không tạo hóa đơn)"
-                    style={{
-                      border: "1px solid #fca5a5",
-                      background: "transparent",
-                      color: "#dc2626",
-                      borderRadius: "5px",
-                      padding: "2px 7px",
-                      fontSize: "10px",
-                      fontWeight: "600",
-                    }}
-                  >
-                    Hủy bàn
-                  </button>
+                  <div style={{ display: "flex", gap: "5px" }}>
+                    <button
+                      disabled={busy}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const firstEmpty = allTables.find(
+                          (t) => t.status === "available",
+                        );
+                        setTransferTable(table);
+                        setTargetTableId(firstEmpty ? firstEmpty.id : null);
+                      }}
+                      title="Chuyển bàn đang chơi sang bàn trống khác"
+                      style={{
+                        border: "1px solid #93c5fd",
+                        background: "transparent",
+                        color: "#2563eb",
+                        borderRadius: "5px",
+                        padding: "2px 7px",
+                        fontSize: "10px",
+                        fontWeight: "600",
+                      }}
+                    >
+                      Chuyển bàn
+                    </button>
+                    <button
+                      disabled={busy}
+                      onClick={(e) => handleCancelTable(table, e)}
+                      title="Hủy mở bàn (hoàn kho, không tạo hóa đơn)"
+                      style={{
+                        border: "1px solid #fca5a5",
+                        background: "transparent",
+                        color: "#dc2626",
+                        borderRadius: "5px",
+                        padding: "2px 7px",
+                        fontSize: "10px",
+                        fontWeight: "600",
+                      }}
+                    >
+                      Hủy bàn
+                    </button>
+                  </div>
                 )}
               </div>
               <div className="card-info">
@@ -637,6 +693,18 @@ function TrangQuanLyBan({
 
       {showBill && billData && (
         <ModalHoaDon billData={billData} setShowBill={setShowBill} />
+      )}
+
+      {transferTable && (
+        <ModalChuyenBan
+          availableTables={allTables.filter((t) => t.status === "available")}
+          busy={busy}
+          handleConfirmTransfer={handleConfirmTransfer}
+          setTargetTableId={setTargetTableId}
+          setTransferTable={setTransferTable}
+          targetTableId={targetTableId}
+          transferTable={transferTable}
+        />
       )}
 
       {activeOrderTable && (

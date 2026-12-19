@@ -531,6 +531,70 @@ app.post("/api/tables/:id/cancel", async (req, res) => {
   res.json({ message: `Đã hủy mở ${table.name}`, table });
 });
 
+// Chuyển bàn (chuyển giờ vào và toàn bộ món đã gọi sang một bàn đang trống)
+app.post("/api/tables/:id/transfer", async (req, res) => {
+  const sourceId = toId(req.params.id);
+  const targetId = toId(req.body?.targetTableId);
+
+  if (!sourceId || !targetId) {
+    return res
+      .status(400)
+      .json({ message: "Vui lòng chọn bàn đích hợp lệ!" });
+  }
+  if (sourceId === targetId) {
+    return res
+      .status(400)
+      .json({ message: "Bàn chuyển đến phải khác bàn hiện tại!" });
+  }
+
+  const result = await withTx(async (db) => {
+    // Khóa 2 bàn theo thứ tự id tăng dần để tránh deadlock
+    await db.query(
+      "SELECT id FROM tables WHERE id IN ($1, $2) ORDER BY id FOR UPDATE",
+      [sourceId, targetId],
+    );
+
+    const source = await loadTable(db, sourceId);
+    const target = await loadTable(db, targetId);
+
+    if (!source) throw new HttpError(404, "Không tìm thấy bàn nguồn!");
+    if (!target) throw new HttpError(404, "Không tìm thấy bàn đích!");
+    if (source.status !== "occupied") {
+      throw new HttpError(400, "Bàn nguồn đang trống, không thể chuyển!");
+    }
+    if (target.status !== "available") {
+      throw new HttpError(
+        400,
+        `Bàn "${target.name}" đang có khách, vui lòng chọn bàn trống!`,
+      );
+    }
+
+    await db.query("DELETE FROM table_items WHERE table_id = $1", [targetId]);
+    await db.query("UPDATE table_items SET table_id = $1 WHERE table_id = $2", [
+      targetId,
+      sourceId,
+    ]);
+    await db.query(
+      "UPDATE tables SET status = 'occupied', start_time = $1 WHERE id = $2",
+      [source.startTime, targetId],
+    );
+    await db.query(
+      "UPDATE tables SET status = 'available', start_time = NULL WHERE id = $1",
+      [sourceId],
+    );
+
+    return {
+      fromTable: await loadTable(db, sourceId),
+      toTable: await loadTable(db, targetId),
+    };
+  });
+
+  res.json({
+    message: `Đã chuyển từ ${result.fromTable.name} sang ${result.toTable.name}`,
+    ...result,
+  });
+});
+
 // Cập nhật giờ vào
 app.put("/api/tables/:id/time", async (req, res) => {
   const id = toId(req.params.id);
