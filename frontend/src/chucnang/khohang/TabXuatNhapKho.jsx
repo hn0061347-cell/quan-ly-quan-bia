@@ -1,12 +1,15 @@
 import BieuTuong from "../../thanhphan/BieuTuong";
 
 function TabXuatNhapKho({
+  busy = false,
   categories,
   filteredActionProducts,
   handleDeleteProduct,
+  handleEditProductClick,
   inventoryActionSearch,
   inventoryLogs,
   setEditingCatItem,
+  setEditingProduct,
   setInventoryActionSearch,
   setIsFilteringCategory,
   setProdForm,
@@ -38,7 +41,7 @@ function TabXuatNhapKho({
         >
           Tạo phiếu nhập/xuất kho hoặc thêm mặt hàng mới
         </p>
-        <div style={{ display: "flex", gap: "10px" }}>
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           <button
             onClick={() => {
               setStockModal({
@@ -84,6 +87,7 @@ function TabXuatNhapKho({
           <button
             className="primary"
             onClick={() => {
+              setEditingProduct(null);
               setProdForm({
                 name: "",
                 category: categories[0] || "Nước ngọt",
@@ -103,14 +107,7 @@ function TabXuatNhapKho({
       </div>
 
       {/* Thống kê nhanh */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(3, 1fr)",
-          gap: "15px",
-          marginBottom: "20px",
-        }}
-      >
+      <div className="stats-grid-3">
         <div
           style={{
             background: "var(--bg-card)",
@@ -254,13 +251,15 @@ function TabXuatNhapKho({
         >
           Thao tác mặt hàng ({filteredActionProducts.length} mặt hàng)
         </div>
-        <table
-          style={{
-            width: "100%",
-            borderCollapse: "collapse",
-            fontSize: "13px",
-          }}
-        >
+        <div className="table-wrap">
+          <table
+            style={{
+              width: "100%",
+              minWidth: "600px",
+              borderCollapse: "collapse",
+              fontSize: "13px",
+            }}
+          >
           <thead>
             <tr
               style={{
@@ -309,7 +308,7 @@ function TabXuatNhapKho({
                   textAlign: "right",
                 }}
               >
-                Nhập / Xuất / Xóa mặt hàng
+                Nhập / Xuất / Sửa / Xóa
               </th>
             </tr>
           </thead>
@@ -438,6 +437,23 @@ function TabXuatNhapKho({
                       </>
                     )}
                     <button
+                      disabled={busy}
+                      onClick={() => handleEditProductClick(p)}
+                      style={{
+                        padding: "5px 8px",
+                        borderRadius: "5px",
+                        border: "1px solid var(--border-color)",
+                        background: "var(--bg-sub)",
+                        color: "var(--text-main)",
+                        display: "grid",
+                        placeItems: "center",
+                      }}
+                      title="Sửa tên / giá / danh mục mặt hàng"
+                    >
+                      <BieuTuong name="edit" size={14} />
+                    </button>
+                    <button
+                      disabled={busy}
                       onClick={() => handleDeleteProduct(p.id, p.name)}
                       style={{
                         padding: "5px 8px",
@@ -457,7 +473,8 @@ function TabXuatNhapKho({
               </tr>
             ))}
           </tbody>
-        </table>
+          </table>
+        </div>
       </div>
 
       {/* Lịch sử kho */}
@@ -481,10 +498,11 @@ function TabXuatNhapKho({
         >
           Lịch sử phiếu Xuất / Nhập kho
         </div>
-        <div style={{ maxHeight: "360px", overflowY: "auto" }}>
+        <div className="table-wrap" style={{ maxHeight: "360px", overflowY: "auto" }}>
           <table
             style={{
               width: "100%",
+              minWidth: "560px",
               borderCollapse: "collapse",
               fontSize: "13px",
             }}

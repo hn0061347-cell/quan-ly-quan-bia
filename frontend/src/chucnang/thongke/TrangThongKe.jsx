@@ -53,16 +53,17 @@ function TrangThongKe({ bills }) {
 
         return (
           <div
+            className="table-wrap"
             style={{
               background: "var(--bg-card)",
               borderRadius: "10px",
               border: "1px solid var(--border-color)",
-              overflow: "hidden",
             }}
           >
             <table
               style={{
                 width: "100%",
+                minWidth: "460px",
                 borderCollapse: "collapse",
                 fontSize: "13px",
               }}

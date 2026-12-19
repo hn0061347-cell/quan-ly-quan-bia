@@ -34,6 +34,7 @@ function App() {
   }, [categories]);
 
   const [now, setNow] = useState(new Date());
+  const [connectionError, setConnectionError] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(
     () => localStorage.getItem("theme") === "dark",
   );
@@ -79,8 +80,14 @@ function App() {
       }
       if (resB.ok) setBills(await resB.json());
       if (resL.ok) setInventoryLogs(await resL.json());
+      if (resT.ok && resP.ok && resB.ok && resL.ok) {
+        setConnectionError(false);
+      } else {
+        setConnectionError(true);
+      }
     } catch (err) {
       console.error("Lỗi kết nối server:", err);
+      setConnectionError(true);
     }
   }, [ky.mode, ky.value]);
 
@@ -207,6 +214,22 @@ function App() {
         </header>
 
         <section className="content">
+          {connectionError && (
+            <div className="status-banner">
+              <span>
+                Đang mất kết nối hoặc máy chủ đang khởi động lại (trên Render
+                gói Free có thể mất 20–40 giây)...
+              </span>
+              <button
+                className="secondary"
+                style={{ padding: "5px 10px", fontSize: "11px" }}
+                onClick={fetchData}
+              >
+                Thử lại ngay
+              </button>
+            </div>
+          )}
+
           {active !== "Quản lý bàn" && <BoLocKy ky={ky} setKy={setKy} />}
 
           {active === "Quản lý bàn" && (

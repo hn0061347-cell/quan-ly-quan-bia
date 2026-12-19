@@ -1,128 +1,229 @@
+import { parseISODateTimeInput } from "../../tienich/ngayGio";
+
 function ModalThanhToan({
+  busy = false,
   checkoutEndDate,
   checkoutEndTime,
   checkoutStartDate,
   checkoutStartTime,
   checkoutTable,
+  checkoutTimeEdited,
   handleConfirmCheckout,
+  now,
   setCheckoutEndDate,
   setCheckoutEndTime,
   setCheckoutStartDate,
   setCheckoutStartTime,
   setCheckoutTable,
+  setCheckoutTimeEdited,
 }) {
+  const sDate = checkoutTimeEdited
+    ? parseISODateTimeInput(checkoutStartDate, checkoutStartTime)
+    : new Date(checkoutTable.startTime || now);
+  const eDate = checkoutTimeEdited
+    ? parseISODateTimeInput(checkoutEndDate, checkoutEndTime)
+    : now;
+
+  const isRangeValid = sDate && eDate && eDate >= sDate;
+  const durationHours = isRangeValid
+    ? Math.max(0, (eDate - sDate) / (1000 * 60 * 60))
+    : 0;
+  const tableFee = Math.round(durationHours * (checkoutTable.hourly_rate || 0));
+  const items = checkoutTable.items || [];
+  const itemsTotal = items.reduce((sum, it) => sum + it.price * it.quantity, 0);
+  const totalAmount = tableFee + itemsTotal;
+
+  const inputStyle = {
+    width: "100%",
+    padding: "7px 8px",
+    borderRadius: "6px",
+    border: "1px solid var(--border-color)",
+    background: "var(--bg-body)",
+    color: "var(--text-main)",
+    fontSize: "12px",
+  };
+
   return (
-    <div className="modal-backdrop" onClick={() => setCheckoutTable(null)}>
+    <div
+      className="modal-backdrop"
+      onClick={() => !busy && setCheckoutTable(null)}
+    >
       <div
         className="bill-modal"
         onClick={(e) => e.stopPropagation()}
-        style={{ width: "340px", padding: "18px" }}
+        style={{ width: "430px", padding: "22px" }}
       >
-        <h2 style={{ margin: "0 0 12px", fontSize: "17px" }}>
-          Thanh toán: {checkoutTable.name}
-        </h2>
-        <div style={{ display: "grid", gap: "10px", marginBottom: "16px" }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            marginBottom: "14px",
+          }}
+        >
+          <h2 style={{ margin: 0, fontSize: "18px" }}>
+            Thanh toán: {checkoutTable.name}
+          </h2>
+          <button
+            disabled={busy}
+            onClick={() => setCheckoutTable(null)}
+            style={{
+              border: 0,
+              background: "var(--bg-hover)",
+              color: "var(--text-main)",
+              width: "28px",
+              height: "28px",
+              borderRadius: "50%",
+              cursor: "pointer",
+            }}
+          >
+            ×
+          </button>
+        </div>
+
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "1fr 1fr",
+            gap: "10px",
+            marginBottom: "14px",
+          }}
+        >
           <div>
             <label
               style={{
                 display: "block",
                 fontSize: "11px",
-                marginBottom: "3px",
+                marginBottom: "4px",
                 color: "var(--text-sub)",
               }}
             >
-              Vào (DD/MM/YYYY - HH:mm):
+              Ngày / Giờ vào:
             </label>
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "88px 55px",
-                gap: "6px",
-              }}
-            >
+            <div style={{ display: "grid", gap: "6px" }}>
               <input
-                type="text"
-                placeholder="DD/MM/YYYY"
+                type="date"
                 value={checkoutStartDate}
-                onChange={(e) => setCheckoutStartDate(e.target.value)}
-                style={{
-                  padding: "6px 6px",
-                  borderRadius: "5px",
-                  border: "1px solid var(--border-color)",
-                  background: "var(--bg-body)",
-                  color: "var(--text-main)",
-                  fontSize: "11px",
-                  textAlign: "center",
+                onChange={(e) => {
+                  setCheckoutTimeEdited(true);
+                  setCheckoutStartDate(e.target.value);
                 }}
+                style={inputStyle}
               />
               <input
-                type="text"
-                placeholder="HH:mm"
+                type="time"
                 value={checkoutStartTime}
-                onChange={(e) => setCheckoutStartTime(e.target.value)}
-                style={{
-                  padding: "6px 6px",
-                  borderRadius: "5px",
-                  border: "1px solid var(--border-color)",
-                  background: "var(--bg-body)",
-                  color: "var(--text-main)",
-                  fontSize: "11px",
-                  textAlign: "center",
+                onChange={(e) => {
+                  setCheckoutTimeEdited(true);
+                  setCheckoutStartTime(e.target.value);
                 }}
+                style={inputStyle}
               />
             </div>
           </div>
+
           <div>
             <label
               style={{
                 display: "block",
                 fontSize: "11px",
-                marginBottom: "3px",
+                marginBottom: "4px",
                 color: "var(--text-sub)",
               }}
             >
-              Ra (DD/MM/YYYY - HH:mm):
+              Ngày / Giờ ra:
             </label>
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "88px 55px",
-                gap: "6px",
-              }}
-            >
+            <div style={{ display: "grid", gap: "6px" }}>
               <input
-                type="text"
-                placeholder="DD/MM/YYYY"
+                type="date"
                 value={checkoutEndDate}
-                onChange={(e) => setCheckoutEndDate(e.target.value)}
-                style={{
-                  padding: "6px 6px",
-                  borderRadius: "5px",
-                  border: "1px solid var(--border-color)",
-                  background: "var(--bg-body)",
-                  color: "var(--text-main)",
-                  fontSize: "11px",
-                  textAlign: "center",
+                onChange={(e) => {
+                  setCheckoutTimeEdited(true);
+                  setCheckoutEndDate(e.target.value);
                 }}
+                style={inputStyle}
               />
               <input
-                type="text"
-                placeholder="HH:mm"
+                type="time"
                 value={checkoutEndTime}
-                onChange={(e) => setCheckoutEndTime(e.target.value)}
-                style={{
-                  padding: "6px 6px",
-                  borderRadius: "5px",
-                  border: "1px solid var(--border-color)",
-                  background: "var(--bg-body)",
-                  color: "var(--text-main)",
-                  fontSize: "11px",
-                  textAlign: "center",
+                onChange={(e) => {
+                  setCheckoutTimeEdited(true);
+                  setCheckoutEndTime(e.target.value);
                 }}
+                style={inputStyle}
               />
             </div>
           </div>
         </div>
+
+        {/* TẠM TÍNH TRƯỚC KHI XÁC NHẬN */}
+        <div
+          style={{
+            background: "var(--bg-sub)",
+            border: "1px solid var(--border-color)",
+            borderRadius: "8px",
+            padding: "12px",
+            marginBottom: "16px",
+            fontSize: "12px",
+            display: "grid",
+            gap: "6px",
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between" }}>
+            <span style={{ color: "var(--text-sub)" }}>
+              Tiền giờ ({durationHours.toFixed(2)}h ×{" "}
+              {(checkoutTable.hourly_rate || 0).toLocaleString()}đ/h):
+            </span>
+            <strong>{tableFee.toLocaleString()}đ</strong>
+          </div>
+
+          {items.length > 0 && (
+            <div
+              style={{
+                borderTop: "1px dashed var(--border-dashed)",
+                paddingTop: "6px",
+                display: "grid",
+                gap: "4px",
+              }}
+            >
+              {items.map((it) => (
+                <div
+                  key={it.productId}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    color: "var(--text-sub)",
+                  }}
+                >
+                  <span>
+                    {it.name} (x{it.quantity})
+                  </span>
+                  <span>{(it.price * it.quantity).toLocaleString()}đ</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              borderTop: "1px solid var(--border-color)",
+              paddingTop: "8px",
+              fontSize: "14px",
+              color: "#0b4f9c",
+            }}
+          >
+            <strong>TỔNG TẠM TÍNH:</strong>
+            <strong>{totalAmount.toLocaleString()}đ</strong>
+          </div>
+          {!isRangeValid && (
+            <div style={{ color: "#dc2626", fontSize: "11px" }}>
+              Thời gian ra không được nhỏ hơn thời gian vào!
+            </div>
+          )}
+        </div>
+
         <div
           style={{
             display: "flex",
@@ -132,12 +233,17 @@ function ModalThanhToan({
         >
           <button
             className="secondary"
+            disabled={busy}
             onClick={() => setCheckoutTable(null)}
           >
             Hủy
           </button>
-          <button className="primary" onClick={handleConfirmCheckout}>
-            Xác nhận thanh toán
+          <button
+            className="primary"
+            disabled={busy || !isRangeValid}
+            onClick={handleConfirmCheckout}
+          >
+            {busy ? "Đang xử lý..." : "Xác nhận thanh toán"}
           </button>
         </div>
       </div>

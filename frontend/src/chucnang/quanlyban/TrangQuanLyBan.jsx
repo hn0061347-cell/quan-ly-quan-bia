@@ -3,10 +3,8 @@ import BieuTuong from "../../thanhphan/BieuTuong";
 import { API_BASE } from "../../hangSo";
 import {
   formatDateInput,
-  formatDateVN,
   formatTimeInput,
   parseISODateTimeInput,
-  parseVNDateTime,
 } from "../../tienich/ngayGio";
 import ModalGoiMon from "./ModalGoiMon";
 import ModalHoaDon from "./ModalHoaDon";
@@ -37,6 +35,8 @@ function TrangQuanLyBan({
   const [checkoutStartTime, setCheckoutStartTime] = useState("");
   const [checkoutEndDate, setCheckoutEndDate] = useState("");
   const [checkoutEndTime, setCheckoutEndTime] = useState("");
+  const [checkoutTimeEdited, setCheckoutTimeEdited] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const [showBill, setShowBill] = useState(false);
   const [billData, setBillData] = useState(null);
@@ -67,6 +67,7 @@ function TrangQuanLyBan({
   };
 
   const handleSaveTable = async () => {
+    if (busy) return;
     if (!tableForm.name) {
       alert("Vui lòng nhập tên bàn!");
       return;
@@ -76,6 +77,7 @@ function TrangQuanLyBan({
       : `${API_BASE}/api/tables`;
     const method = editingTable ? "PUT" : "POST";
 
+    setBusy(true);
     try {
       const res = await fetch(url, {
         method,
@@ -97,11 +99,15 @@ function TrangQuanLyBan({
     } catch (err) {
       console.error(err);
       alert("Không thể kết nối máy chủ!");
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleDeleteTable = async (id, name) => {
+    if (busy) return;
     if (!window.confirm(`Bạn có chắc chắn muốn xóa bàn "${name}"?`)) return;
+    setBusy(true);
     try {
       const res = await fetch(`${API_BASE}/api/tables/${id}`, {
         method: "DELETE",
@@ -115,11 +121,15 @@ function TrangQuanLyBan({
     } catch (err) {
       console.error(err);
       alert("Không thể kết nối máy chủ!");
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleOpenTable = async (id, e) => {
     e.stopPropagation();
+    if (busy) return;
+    setBusy(true);
     try {
       const res = await fetch(`${API_BASE}/api/tables/${id}/open`, {
         method: "POST",
@@ -133,11 +143,42 @@ function TrangQuanLyBan({
     } catch (err) {
       console.error(err);
       alert("Không thể kết nối máy chủ!");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCancelTable = async (table, e) => {
+    e.stopPropagation();
+    if (busy) return;
+    const itemCount = (table.items || []).reduce((s, it) => s + it.quantity, 0);
+    const msg =
+      itemCount > 0
+        ? `Hủy mở "${table.name}"? Bàn sẽ về trạng thái trống, ${itemCount} món đã gọi sẽ được hoàn lại tồn kho và KHÔNG tạo hóa đơn.`
+        : `Hủy mở "${table.name}"? Bàn sẽ về trạng thái trống và không tạo hóa đơn.`;
+    if (!window.confirm(msg)) return;
+
+    setBusy(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/tables/${table.id}/cancel`, {
+        method: "POST",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        onRefresh();
+      } else {
+        alert(data.message || "Không thể hủy mở bàn!");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Không thể kết nối máy chủ!");
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleUpdateStartTime = async () => {
-    if (!editTableTime) return;
+    if (!editTableTime || busy) return;
     const updatedDate = parseISODateTimeInput(
       newStartDateInput,
       newStartTimeInput,
@@ -147,6 +188,7 @@ function TrangQuanLyBan({
       return;
     }
 
+    setBusy(true);
     try {
       const res = await fetch(
         `${API_BASE}/api/tables/${editTableTime.id}/time`,
@@ -166,35 +208,39 @@ function TrangQuanLyBan({
     } catch (err) {
       console.error(err);
       alert("Không thể kết nối máy chủ!");
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleConfirmCheckout = async () => {
-    if (!checkoutTable) return;
-    const sDate = parseVNDateTime(checkoutStartDate, checkoutStartTime);
-    const eDate = parseVNDateTime(checkoutEndDate, checkoutEndTime);
-
-    if (!sDate || !eDate) {
-      alert(
-        "Ngày hoặc giờ nhập chưa đúng định dạng!\nVui lòng nhập Ngày: DD/MM/YYYY và Giờ: HH:mm.",
-      );
-      return;
+    if (!checkoutTable || busy) return;
+    let payload = {};
+    if (checkoutTimeEdited) {
+      const sDate = parseISODateTimeInput(checkoutStartDate, checkoutStartTime);
+      const eDate = parseISODateTimeInput(checkoutEndDate, checkoutEndTime);
+      if (!sDate || !eDate) {
+        alert("Vui lòng chọn ngày và giờ vào/ra hợp lệ!");
+        return;
+      }
+      if (eDate < sDate) {
+        alert("Thời gian ra không được nhỏ hơn thời gian vào!");
+        return;
+      }
+      payload = {
+        customStartTime: sDate.toISOString(),
+        customEndTime: eDate.toISOString(),
+      };
     }
-    if (eDate < sDate) {
-      alert("Thời gian ra không được nhỏ hơn thời gian vào!");
-      return;
-    }
 
+    setBusy(true);
     try {
       const res = await fetch(
         `${API_BASE}/api/tables/${checkoutTable.id}/close`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            customStartTime: sDate.toISOString(),
-            customEndTime: eDate.toISOString(),
-          }),
+          body: JSON.stringify(payload),
         },
       );
       const data = await res.json().catch(() => ({}));
@@ -209,11 +255,14 @@ function TrangQuanLyBan({
     } catch (err) {
       console.error(err);
       alert("Không thể kết nối máy chủ!");
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleAddOrder = async (productId, quantity) => {
-    if (!activeOrderTable) return;
+    if (!activeOrderTable || busy) return;
+    setBusy(true);
     try {
       const res = await fetch(
         `${API_BASE}/api/tables/${activeOrderTable.id}/order`,
@@ -233,6 +282,8 @@ function TrangQuanLyBan({
     } catch (err) {
       console.error(err);
       alert("Không thể kết nối máy chủ!");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -347,6 +398,7 @@ function TrangQuanLyBan({
                     </button>
                     <button
                       onClick={() => handleDeleteTable(table.id, table.name)}
+                      disabled={busy}
                       style={{
                         border: 0,
                         background: "transparent",
@@ -359,6 +411,24 @@ function TrangQuanLyBan({
                       <BieuTuong name="trash" size={14} />
                     </button>
                   </div>
+                )}
+                {table.status === "occupied" && (
+                  <button
+                    disabled={busy}
+                    onClick={(e) => handleCancelTable(table, e)}
+                    title="Hủy mở bàn (hoàn kho, không tạo hóa đơn)"
+                    style={{
+                      border: "1px solid #fca5a5",
+                      background: "transparent",
+                      color: "#dc2626",
+                      borderRadius: "5px",
+                      padding: "2px 7px",
+                      fontSize: "10px",
+                      fontWeight: "600",
+                    }}
+                  >
+                    Hủy bàn
+                  </button>
                 )}
               </div>
               <div className="card-info">
@@ -468,6 +538,7 @@ function TrangQuanLyBan({
                 {table.status === "available" ? (
                   <button
                     className="open"
+                    disabled={busy}
                     onClick={(e) => handleOpenTable(table.id, e)}
                   >
                     <BieuTuong name="plus" size={17} /> Mở bàn
@@ -482,6 +553,7 @@ function TrangQuanLyBan({
                   >
                     <button
                       className="secondary"
+                      disabled={busy}
                       style={{
                         flex: 1,
                         padding: "6px",
@@ -496,15 +568,17 @@ function TrangQuanLyBan({
                     </button>
                     <button
                       className="checkout"
+                      disabled={busy}
                       style={{ flex: 1 }}
                       onClick={(e) => {
                         e.stopPropagation();
                         setCheckoutTable(table);
+                        setCheckoutTimeEdited(false);
                         const s = new Date(table.startTime || new Date());
-                        setCheckoutStartDate(formatDateVN(s));
+                        setCheckoutStartDate(formatDateInput(s));
                         setCheckoutStartTime(formatTimeInput(s));
                         const eDate = new Date();
-                        setCheckoutEndDate(formatDateVN(eDate));
+                        setCheckoutEndDate(formatDateInput(eDate));
                         setCheckoutEndTime(formatTimeInput(eDate));
                       }}
                     >
@@ -543,17 +617,21 @@ function TrangQuanLyBan({
 
       {checkoutTable && (
         <ModalThanhToan
+          busy={busy}
           checkoutEndDate={checkoutEndDate}
           checkoutEndTime={checkoutEndTime}
           checkoutStartDate={checkoutStartDate}
           checkoutStartTime={checkoutStartTime}
           checkoutTable={checkoutTable}
+          checkoutTimeEdited={checkoutTimeEdited}
           handleConfirmCheckout={handleConfirmCheckout}
+          now={now}
           setCheckoutEndDate={setCheckoutEndDate}
           setCheckoutEndTime={setCheckoutEndTime}
           setCheckoutStartDate={setCheckoutStartDate}
           setCheckoutStartTime={setCheckoutStartTime}
           setCheckoutTable={setCheckoutTable}
+          setCheckoutTimeEdited={setCheckoutTimeEdited}
         />
       )}
 
@@ -564,6 +642,7 @@ function TrangQuanLyBan({
       {activeOrderTable && (
         <ModalGoiMon
           activeOrderTable={activeOrderTable}
+          busy={busy}
           categories={categories}
           handleAddOrder={handleAddOrder}
           handleAddOrderClick={handleAddOrderClick}

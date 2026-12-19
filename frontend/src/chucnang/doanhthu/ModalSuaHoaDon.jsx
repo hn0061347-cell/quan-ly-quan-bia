@@ -1,4 +1,5 @@
 function ModalSuaHoaDon({
+  busy = false,
   computedDuration,
   computedItemsTotal,
   computedTableFee,
@@ -11,6 +12,7 @@ function ModalSuaHoaDon({
   editingBill,
   handleAddEditBillItem,
   handleUpdateBill,
+  onPrint,
   productToAdd,
   products,
   setEditBillEndDate,
@@ -289,16 +291,32 @@ function ModalSuaHoaDon({
             display: "flex",
             justifyContent: "flex-end",
             gap: "8px",
+            flexWrap: "wrap",
           }}
         >
+          {onPrint && (
+            <button
+              className="secondary"
+              disabled={busy}
+              onClick={onPrint}
+              style={{ marginRight: "auto" }}
+            >
+              In hóa đơn
+            </button>
+          )}
           <button
             className="secondary"
+            disabled={busy}
             onClick={() => setEditingBill(null)}
           >
             Hủy
           </button>
-          <button className="primary" onClick={handleUpdateBill}>
-            Lưu hóa đơn
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={handleUpdateBill}
+          >
+            {busy ? "Đang lưu..." : "Lưu hóa đơn"}
           </button>
         </div>
       </div>

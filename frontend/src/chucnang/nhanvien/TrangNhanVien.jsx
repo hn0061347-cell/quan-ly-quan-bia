@@ -62,6 +62,7 @@ function TrangNhanVien({ currentUser, ky }) {
   const [users, setUsers] = useState([]);
   const [userForm, setUserForm] = useState(EMPTY_USER);
   const [editingUser, setEditingUser] = useState(null);
+  const [busy, setBusy] = useState(false);
 
   const loadUsers = async () => {
     try {
@@ -73,6 +74,8 @@ function TrangNhanVien({ currentUser, ky }) {
   };
 
   const saveUser = async () => {
+    if (busy) return;
+    setBusy(true);
     try {
       if (editingUser) {
         await send(`/api/users/${editingUser}`, "PUT", {
@@ -88,22 +91,28 @@ function TrangNhanVien({ currentUser, ky }) {
       loadUsers();
     } catch (e) {
       alert(e.message);
+    } finally {
+      setBusy(false);
     }
   };
 
   const deleteUser = async (u) => {
+    if (busy) return;
     if (
       !window.confirm(
         `Xóa tài khoản "${u.username}"? Lịch sử chấm công của tài khoản này cũng sẽ bị xóa.`,
       )
     )
       return;
+    setBusy(true);
     try {
       await send(`/api/users/${u.id}`, "DELETE");
       loadUsers();
       loadAttendance();
     } catch (e) {
       alert(e.message);
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -186,20 +195,14 @@ function TrangNhanVien({ currentUser, ky }) {
           margin: "0 0 12px",
         }}
       >
-        Chủ quán dùng được mọi chức năng. Nhân viên chỉ dùng trang Quản lý bàn;
-        mỗi lần nhân viên đăng nhập sẽ được ghi là check-in, đăng xuất là
-        check-out.
+        Chủ quán dùng được mọi chức năng. Nhân viên dùng Quản lý bàn, xem Kho
+        hàng, Doanh thu &amp; Hóa đơn (có thể sửa hóa đơn kèm lưu lịch sử theo
+        ca) và Thống kê mặt hàng; mỗi lần nhân viên đăng nhập sẽ được ghi là
+        check-in, đăng xuất là check-out.
       </p>
 
       <div style={card}>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(4, 1fr) auto",
-            gap: "10px",
-            alignItems: "end",
-          }}
-        >
+        <div className="user-form-grid">
           <label style={{ fontSize: "13px" }}>
             Tên đăng nhập *
             <input
@@ -249,11 +252,12 @@ function TrangNhanVien({ currentUser, ky }) {
             </select>
           </label>
           <div style={{ display: "flex", gap: "6px" }}>
-            <button className="primary" onClick={saveUser}>
-              {editingUser ? "Lưu" : "Tạo"}
+            <button className="primary" onClick={saveUser} disabled={busy}>
+              {busy ? "Đang lưu..." : editingUser ? "Lưu" : "Tạo"}
             </button>
             {editingUser && (
               <button
+                disabled={busy}
                 onClick={() => {
                   setEditingUser(null);
                   setUserForm(EMPTY_USER);
@@ -266,12 +270,11 @@ function TrangNhanVien({ currentUser, ky }) {
         </div>
       </div>
 
-      <div
-        style={{ ...card, marginTop: "12px", padding: 0, overflow: "hidden" }}
-      >
+      <div className="table-wrap" style={{ ...card, marginTop: "12px", padding: 0 }}>
         <table
           style={{
             width: "100%",
+            minWidth: "460px",
             borderCollapse: "collapse",
             fontSize: "14px",
           }}
@@ -313,6 +316,7 @@ function TrangNhanVien({ currentUser, ky }) {
                   {u.id !== currentUser?.id && (
                     <button
                       style={linkBtn("#dc2626")}
+                      disabled={busy}
                       onClick={() => deleteUser(u)}
                     >
                       Xóa
@@ -358,12 +362,11 @@ function TrangNhanVien({ currentUser, ky }) {
         </div>
       </div>
 
-      <div
-        style={{ ...card, marginTop: "12px", padding: 0, overflow: "hidden" }}
-      >
+      <div className="table-wrap" style={{ ...card, marginTop: "12px", padding: 0 }}>
         <table
           style={{
             width: "100%",
+            minWidth: "560px",
             borderCollapse: "collapse",
             fontSize: "14px",
           }}

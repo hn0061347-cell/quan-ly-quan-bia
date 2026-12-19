@@ -24,6 +24,8 @@ function TrangKhoHang({
   const [stockNote, setStockNote] = useState("");
 
   const [showAddProductModal, setShowAddProductModal] = useState(false);
+  const [editingProduct, setEditingProduct] = useState(null);
+  const [busy, setBusy] = useState(false);
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
   const [isFilteringCategory, setIsFilteringCategory] = useState(false);
   const [editingCatItem, setEditingCatItem] = useState(null);
@@ -48,10 +50,12 @@ function TrangKhoHang({
     : categories;
 
   const handleStockTransaction = async () => {
+    if (busy) return;
     if (!stockModal || !stockModal.productId) {
       alert("Vui lòng chọn sản phẩm có quản lý tồn kho!");
       return;
     }
+    setBusy(true);
     try {
       const res = await fetch(`${API_BASE}/api/inventory/transaction`, {
         method: "POST",
@@ -75,10 +79,13 @@ function TrangKhoHang({
     } catch (err) {
       console.error(err);
       alert("Không thể kết nối máy chủ!");
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleCreateProduct = async () => {
+    if (busy) return;
     if (!prodForm.name || prodForm.price === "") {
       alert("Vui lòng nhập đầy đủ tên và giá bán!");
       return;
@@ -90,9 +97,15 @@ function TrangKhoHang({
       price: Number(prodForm.price) * 1000,
       stock: Number(prodForm.stock),
     };
+    const url = editingProduct
+      ? `${API_BASE}/api/products/${editingProduct.id}`
+      : `${API_BASE}/api/products`;
+    const method = editingProduct ? "PUT" : "POST";
+
+    setBusy(true);
     try {
-      const res = await fetch(`${API_BASE}/api/products`, {
-        method: "POST",
+      const res = await fetch(url, {
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
@@ -102,6 +115,7 @@ function TrangKhoHang({
           setCategories((prev) => [...prev, cleanCategory]);
         }
         setShowAddProductModal(false);
+        setEditingProduct(null);
         setShowCategoryDropdown(false);
         onRefresh();
       } else {
@@ -110,12 +124,31 @@ function TrangKhoHang({
     } catch (err) {
       console.error(err);
       alert("Không thể kết nối máy chủ!");
+    } finally {
+      setBusy(false);
     }
   };
 
+  const handleEditProductClick = (p) => {
+    setEditingProduct(p);
+    setProdForm({
+      name: p.name,
+      category: p.category || "Khác",
+      price: p.price / 1000,
+      stock: p.stock ?? 0,
+      trackStock: p.trackStock !== false,
+    });
+    setShowCategoryDropdown(false);
+    setIsFilteringCategory(false);
+    setEditingCatItem(null);
+    setShowAddProductModal(true);
+  };
+
   const handleDeleteProduct = async (id, name) => {
+    if (busy) return;
     if (!window.confirm(`Bạn có chắc chắn muốn xóa mặt hàng "${name}"?`))
       return;
+    setBusy(true);
     try {
       const res = await fetch(`${API_BASE}/api/products/${id}`, {
         method: "DELETE",
@@ -129,6 +162,8 @@ function TrangKhoHang({
     } catch (err) {
       console.error(err);
       alert("Không thể kết nối máy chủ!");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -253,12 +288,15 @@ function TrangKhoHang({
 
       {canEdit && inventorySubTab === "Xuất / Nhập kho" && (
         <TabXuatNhapKho
+          busy={busy}
           categories={categories}
           filteredActionProducts={filteredActionProducts}
           handleDeleteProduct={handleDeleteProduct}
+          handleEditProductClick={handleEditProductClick}
           inventoryActionSearch={inventoryActionSearch}
           inventoryLogs={inventoryLogs}
           setEditingCatItem={setEditingCatItem}
+          setEditingProduct={setEditingProduct}
           setInventoryActionSearch={setInventoryActionSearch}
           setIsFilteringCategory={setIsFilteringCategory}
           setProdForm={setProdForm}
@@ -274,6 +312,7 @@ function TrangKhoHang({
       {/* CÁC MODAL CỦA TAB KHO HÀNG */}
       {stockModal && (
         <ModalXuatNhapKho
+          busy={busy}
           handleStockTransaction={handleStockTransaction}
           setStockModal={setStockModal}
           setStockNote={setStockNote}
@@ -287,10 +326,12 @@ function TrangKhoHang({
 
       {showAddProductModal && (
         <ModalThemMatHang
+          busy={busy}
           categories={categories}
           displayedCategories={displayedCategories}
           editingCatItem={editingCatItem}
           editingCatValue={editingCatValue}
+          editingProduct={editingProduct}
           handleAddCategoryToList={handleAddCategoryToList}
           handleCreateProduct={handleCreateProduct}
           handleDeleteCategory={handleDeleteCategory}
@@ -298,6 +339,7 @@ function TrangKhoHang({
           prodForm={prodForm}
           setEditingCatItem={setEditingCatItem}
           setEditingCatValue={setEditingCatValue}
+          setEditingProduct={setEditingProduct}
           setIsFilteringCategory={setIsFilteringCategory}
           setProdForm={setProdForm}
           setShowAddProductModal={setShowAddProductModal}

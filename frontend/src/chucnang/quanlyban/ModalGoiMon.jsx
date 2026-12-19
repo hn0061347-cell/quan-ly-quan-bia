@@ -2,6 +2,7 @@ import BieuTuong from "../../thanhphan/BieuTuong";
 
 function ModalGoiMon({
   activeOrderTable,
+  busy = false,
   categories,
   handleAddOrder,
   handleAddOrderClick,
@@ -156,6 +157,7 @@ function ModalGoiMon({
                     }}
                   >
                     <button
+                      disabled={busy}
                       onClick={() => handleAddOrder(item.productId, -1)}
                       title="Giảm 1 (tự hoàn tồn kho)"
                       style={{
@@ -182,6 +184,7 @@ function ModalGoiMon({
                       {item.quantity}
                     </span>
                     <button
+                      disabled={busy}
                       onClick={() => handleAddOrder(item.productId, 1)}
                       title="Tăng 1"
                       style={{
@@ -211,6 +214,7 @@ function ModalGoiMon({
                   </strong>
 
                   <button
+                    disabled={busy}
                     onClick={() =>
                       handleAddOrder(item.productId, -item.quantity)
                     }
@@ -301,17 +305,7 @@ function ModalGoiMon({
         </div>
 
         {/* DANH SÁCH MÓN ĂN/ĐỒ UỐNG */}
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1fr 1fr",
-            gap: "12px",
-            maxHeight: "340px",
-            overflowY: "auto",
-            marginBottom: "20px",
-            paddingRight: "4px",
-          }}
-        >
+        <div className="order-products-grid">
           {products
             .filter((p) => {
               const matchesSearch = p.name
@@ -438,6 +432,7 @@ function ModalGoiMon({
                   </div>
 
                   <button
+                    disabled={busy}
                     onClick={() => handleAddOrderClick(p.id)}
                     style={{
                       padding: "8px 16px",

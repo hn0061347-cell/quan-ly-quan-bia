@@ -495,6 +495,42 @@ app.post("/api/tables/:id/open", async (req, res) => {
   res.json({ message: `Đã mở ${table.name}`, table });
 });
 
+// Hủy mở bàn (hoàn lại tồn kho các món đã gọi, không tạo hóa đơn 0đ)
+app.post("/api/tables/:id/cancel", async (req, res) => {
+  const id = toId(req.params.id);
+
+  const table = await withTx(async (db) => {
+    const t = id && (await loadTable(db, id, true));
+    if (!t) throw new HttpError(404, "Không tìm thấy bàn!");
+    if (t.status !== "occupied") {
+      throw new HttpError(400, "Bàn đang trống!");
+    }
+
+    const sortedItems = [...t.items].sort((a, b) => a.productId - b.productId);
+    for (const it of sortedItems) {
+      const p = await db.query(
+        "SELECT id, track_stock FROM products WHERE id = $1 FOR UPDATE",
+        [it.productId],
+      );
+      if (p.rowCount > 0 && p.rows[0].track_stock !== false) {
+        await db.query("UPDATE products SET stock = stock + $1 WHERE id = $2", [
+          it.quantity,
+          it.productId,
+        ]);
+      }
+    }
+
+    await db.query("DELETE FROM table_items WHERE table_id = $1", [id]);
+    await db.query(
+      "UPDATE tables SET status = 'available', start_time = NULL WHERE id = $1",
+      [id],
+    );
+    return loadTable(db, id);
+  });
+
+  res.json({ message: `Đã hủy mở ${table.name}`, table });
+});
+
 // Cập nhật giờ vào
 app.put("/api/tables/:id/time", async (req, res) => {
   const id = toId(req.params.id);
@@ -833,6 +869,67 @@ app.post("/api/products", async (req, res) => {
   });
 
   res.json({ message: "Thêm sản phẩm thành công", product });
+});
+
+// Cập nhật thông tin sản phẩm (tên, danh mục, giá bán, theo dõi tồn kho)
+app.put("/api/products/:id", async (req, res) => {
+  const id = toId(req.params.id);
+  const { name, category, price, trackStock, stock } = req.body || {};
+
+  if (!id) {
+    return res.status(404).json({ message: "Không tìm thấy sản phẩm!" });
+  }
+  if (!name || !String(name).trim() || price === undefined || price === "") {
+    return res
+      .status(400)
+      .json({ message: "Vui lòng nhập đầy đủ tên và giá sản phẩm!" });
+  }
+
+  const priceNum = Math.round(Number(price));
+  if (!Number.isFinite(priceNum) || priceNum < 0) {
+    return res.status(400).json({ message: "Giá sản phẩm không hợp lệ!" });
+  }
+
+  const product = await withTx(async (db) => {
+    const cur = await db.query(
+      "SELECT * FROM products WHERE id = $1 FOR UPDATE",
+      [id],
+    );
+    if (cur.rowCount === 0) {
+      throw new HttpError(404, "Không tìm thấy sản phẩm!");
+    }
+    const existing = cur.rows[0];
+    const isTracked =
+      trackStock === undefined ? existing.track_stock : trackStock !== false;
+    let nextStock = existing.stock;
+    if (!isTracked) {
+      nextStock = null;
+    } else if (existing.stock === null) {
+      nextStock = Math.max(0, Math.floor(Number(stock)) || 0);
+    }
+
+    const r = await db.query(
+      `UPDATE products
+          SET name = $1,
+              category = $2,
+              price = $3,
+              track_stock = $4,
+              stock = $5
+        WHERE id = $6
+        RETURNING *`,
+      [
+        String(name).trim(),
+        (typeof category === "string" && category.trim()) || existing.category,
+        priceNum,
+        isTracked,
+        nextStock,
+        id,
+      ],
+    );
+    return mapProduct(r.rows[0]);
+  });
+
+  res.json({ message: "Cập nhật sản phẩm thành công", product });
 });
 
 // Đổi tên danh mục

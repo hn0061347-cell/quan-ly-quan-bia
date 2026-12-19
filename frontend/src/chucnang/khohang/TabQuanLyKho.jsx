@@ -54,13 +54,15 @@ function TabQuanLyKho({
         >
           Danh sách mặt hàng trong kho ({filteredProducts.length} mặt hàng)
         </div>
-        <table
-          style={{
-            width: "100%",
-            borderCollapse: "collapse",
-            fontSize: "13px",
-          }}
-        >
+        <div className="table-wrap">
+          <table
+            style={{
+              width: "100%",
+              minWidth: "620px",
+              borderCollapse: "collapse",
+              fontSize: "13px",
+            }}
+          >
           <thead>
             <tr
               style={{
@@ -206,7 +208,8 @@ function TabQuanLyKho({
               </tr>
             )}
           </tbody>
-        </table>
+          </table>
+        </div>
       </div>
     </div>
   );

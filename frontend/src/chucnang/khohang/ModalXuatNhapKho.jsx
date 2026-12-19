@@ -1,4 +1,5 @@
 function ModalXuatNhapKho({
+  busy = false,
   handleStockTransaction,
   setStockModal,
   setStockNote,
@@ -147,10 +148,15 @@ function ModalXuatNhapKho({
             gap: "8px",
           }}
         >
-          <button className="secondary" onClick={() => setStockModal(null)}>
+          <button
+            className="secondary"
+            disabled={busy}
+            onClick={() => setStockModal(null)}
+          >
             Hủy
           </button>
           <button
+            disabled={busy}
             onClick={handleStockTransaction}
             style={{
               padding: "10px 16px",
@@ -163,7 +169,7 @@ function ModalXuatNhapKho({
               fontSize: "12px",
             }}
           >
-            Xác nhận
+            {busy ? "Đang xử lý..." : "Xác nhận"}
           </button>
         </div>
       </div>

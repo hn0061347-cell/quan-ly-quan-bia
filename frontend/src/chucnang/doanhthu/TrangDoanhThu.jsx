@@ -5,10 +5,13 @@ import {
   formatTimeInput,
   parseISODateTimeInput,
 } from "../../tienich/ngayGio";
+import ModalHoaDon from "../quanlyban/ModalHoaDon";
 import ModalSuaHoaDon from "./ModalSuaHoaDon";
 
 function TrangDoanhThu({ bills, tables, products, onRefresh }) {
   const [editingBill, setEditingBill] = useState(null);
+  const [printingBill, setPrintingBill] = useState(null);
+  const [busy, setBusy] = useState(false);
   const [editBillStartDate, setEditBillStartDate] = useState("");
   const [editBillStartTime, setEditBillStartTime] = useState("");
   const [editBillEndDate, setEditBillEndDate] = useState("");
@@ -94,7 +97,7 @@ function TrangDoanhThu({ bills, tables, products, onRefresh }) {
   }
 
   const handleUpdateBill = async () => {
-    if (!editingBill) return;
+    if (!editingBill || busy) return;
 
     const sDate = parseISODateTimeInput(editBillStartDate, editBillStartTime);
     const eDate = parseISODateTimeInput(editBillEndDate, editBillEndTime);
@@ -108,6 +111,7 @@ function TrangDoanhThu({ bills, tables, products, onRefresh }) {
       return;
     }
 
+    setBusy(true);
     try {
       const res = await fetch(`${API_BASE}/api/bills/${editingBill.id}`, {
         method: "PUT",
@@ -128,6 +132,8 @@ function TrangDoanhThu({ bills, tables, products, onRefresh }) {
     } catch (err) {
       console.error(err);
       alert("Không thể kết nối máy chủ!");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -154,14 +160,7 @@ function TrangDoanhThu({ bills, tables, products, onRefresh }) {
         </p>
       </div>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(4, 1fr)",
-          gap: "15px",
-          marginBottom: "25px",
-        }}
-      >
+      <div className="stats-grid-4">
         <div
           style={{
             background: "var(--bg-card)",
@@ -315,17 +314,7 @@ function TrangDoanhThu({ bills, tables, products, onRefresh }) {
             .slice()
             .reverse()
             .map((b) => (
-              <div
-                key={b.id}
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  padding: "12px",
-                  border: "1px solid var(--border-color)",
-                  borderRadius: "8px",
-                }}
-              >
+              <div key={b.id} className="bill-row">
                 <div>
                   <strong
                     style={{
@@ -349,11 +338,12 @@ function TrangDoanhThu({ bills, tables, products, onRefresh }) {
                   style={{
                     textAlign: "right",
                     display: "flex",
-                    gap: "15px",
+                    gap: "8px",
                     alignItems: "center",
+                    flexWrap: "wrap",
                   }}
                 >
-                  <div style={{ textAlign: "right", marginRight: "10px" }}>
+                  <div style={{ textAlign: "right", marginRight: "6px" }}>
                     <div
                       style={{
                         fontSize: "11px",
@@ -369,7 +359,14 @@ function TrangDoanhThu({ bills, tables, products, onRefresh }) {
                   </div>
                   <button
                     className="secondary"
-                    style={{ padding: "6px 12px", fontSize: "11px" }}
+                    style={{ padding: "6px 10px", fontSize: "11px" }}
+                    onClick={() => setPrintingBill(b)}
+                  >
+                    In lại
+                  </button>
+                  <button
+                    className="secondary"
+                    style={{ padding: "6px 10px", fontSize: "11px" }}
                     onClick={() => {
                       setEditingBill(b);
                       setEditBillItems([...b.items]);
@@ -404,6 +401,7 @@ function TrangDoanhThu({ bills, tables, products, onRefresh }) {
       {/* MODAL CHI TIẾT / SỬA HÓA ĐƠN CỦA TAB DOANH THU */}
       {editingBill && (
         <ModalSuaHoaDon
+          busy={busy}
           computedDuration={computedDuration}
           computedItemsTotal={computedItemsTotal}
           computedTableFee={computedTableFee}
@@ -416,6 +414,7 @@ function TrangDoanhThu({ bills, tables, products, onRefresh }) {
           editingBill={editingBill}
           handleAddEditBillItem={handleAddEditBillItem}
           handleUpdateBill={handleUpdateBill}
+          onPrint={() => setPrintingBill(editingBill)}
           productToAdd={productToAdd}
           products={products}
           setEditBillEndDate={setEditBillEndDate}
@@ -425,6 +424,13 @@ function TrangDoanhThu({ bills, tables, products, onRefresh }) {
           setEditingBill={setEditingBill}
           setProductToAdd={setProductToAdd}
           updateEditBillItemQuantity={updateEditBillItemQuantity}
+        />
+      )}
+
+      {printingBill && (
+        <ModalHoaDon
+          billData={printingBill}
+          setShowBill={(open) => !open && setPrintingBill(null)}
         />
       )}
     </div>

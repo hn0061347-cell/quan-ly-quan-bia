@@ -1,10 +1,12 @@
 import BieuTuong from "../../thanhphan/BieuTuong";
 
 function ModalThemMatHang({
+  busy = false,
   categories,
   displayedCategories,
   editingCatItem,
   editingCatValue,
+  editingProduct = null,
   handleAddCategoryToList,
   handleCreateProduct,
   handleDeleteCategory,
@@ -12,21 +14,24 @@ function ModalThemMatHang({
   prodForm,
   setEditingCatItem,
   setEditingCatValue,
+  setEditingProduct,
   setIsFilteringCategory,
   setProdForm,
   setShowAddProductModal,
   setShowCategoryDropdown,
   showCategoryDropdown,
 }) {
+  const showStockInput =
+    prodForm.trackStock && (!editingProduct || editingProduct.trackStock === false);
+  const closeModal = () => {
+    if (busy) return;
+    setShowAddProductModal(false);
+    setEditingProduct(null);
+    setShowCategoryDropdown(false);
+    setEditingCatItem(null);
+  };
   return (
-    <div
-      className="modal-backdrop"
-      onClick={() => {
-        setShowAddProductModal(false);
-        setShowCategoryDropdown(false);
-        setEditingCatItem(null);
-      }}
-    >
+    <div className="modal-backdrop" onClick={closeModal}>
       <div
         className="bill-modal"
         onClick={(e) => {
@@ -44,13 +49,11 @@ function ModalThemMatHang({
             marginBottom: "16px",
           }}
         >
-          <h2 style={{ margin: 0, fontSize: "18px" }}>Thêm mặt hàng mới</h2>
+          <h2 style={{ margin: 0, fontSize: "18px" }}>
+            {editingProduct ? "Sửa mặt hàng" : "Thêm mặt hàng mới"}
+          </h2>
           <button
-            onClick={() => {
-              setShowAddProductModal(false);
-              setShowCategoryDropdown(false);
-              setEditingCatItem(null);
-            }}
+            onClick={closeModal}
             style={{
               border: 0,
               background: "var(--bg-hover)",
@@ -378,7 +381,7 @@ function ModalThemMatHang({
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: prodForm.trackStock ? "1fr 1fr" : "1fr",
+              gridTemplateColumns: showStockInput ? "1fr 1fr" : "1fr",
               gap: "10px",
             }}
           >
@@ -413,7 +416,7 @@ function ModalThemMatHang({
               />
             </div>
 
-            {prodForm.trackStock && (
+            {showStockInput && (
               <div>
                 <label
                   style={{
@@ -427,7 +430,7 @@ function ModalThemMatHang({
                 </label>
                 <input
                   type="number"
-                  min="1"
+                  min="0"
                   value={prodForm.stock}
                   onChange={(e) =>
                     setProdForm({ ...prodForm, stock: e.target.value })
@@ -453,18 +456,19 @@ function ModalThemMatHang({
             gap: "8px",
           }}
         >
-          <button
-            className="secondary"
-            onClick={() => {
-              setShowAddProductModal(false);
-              setShowCategoryDropdown(false);
-              setEditingCatItem(null);
-            }}
-          >
+          <button className="secondary" disabled={busy} onClick={closeModal}>
             Hủy
           </button>
-          <button className="primary" onClick={handleCreateProduct}>
-            Thêm mặt hàng
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={handleCreateProduct}
+          >
+            {busy
+              ? "Đang lưu..."
+              : editingProduct
+                ? "Lưu thay đổi"
+                : "Thêm mặt hàng"}
           </button>
         </div>
       </div>
