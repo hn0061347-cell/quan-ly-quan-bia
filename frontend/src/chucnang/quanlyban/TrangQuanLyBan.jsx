@@ -37,7 +37,6 @@ function TrangQuanLyBan({
   const [checkoutEndDate, setCheckoutEndDate] = useState("");
   const [checkoutEndTime, setCheckoutEndTime] = useState("");
   const [checkoutTimeEdited, setCheckoutTimeEdited] = useState(false);
-  const [checkoutPaymentMethod, setCheckoutPaymentMethod] = useState("cash");
   const [transferTable, setTransferTable] = useState(null);
   const [targetTableId, setTargetTableId] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -247,7 +246,7 @@ function TrangQuanLyBan({
 
   const handleConfirmCheckout = async () => {
     if (!checkoutTable || busy) return;
-    let payload = { paymentMethod: checkoutPaymentMethod };
+    let payload = {};
     if (checkoutTimeEdited) {
       const sDate = parseISODateTimeInput(checkoutStartDate, checkoutStartTime);
       const eDate = parseISODateTimeInput(checkoutEndDate, checkoutEndTime);
@@ -260,7 +259,6 @@ function TrangQuanLyBan({
         return;
       }
       payload = {
-        paymentMethod: checkoutPaymentMethod,
         customStartTime: sDate.toISOString(),
         customEndTime: eDate.toISOString(),
       };
@@ -632,7 +630,6 @@ function TrangQuanLyBan({
                         e.stopPropagation();
                         setCheckoutTable(table);
                         setCheckoutTimeEdited(false);
-                        setCheckoutPaymentMethod("cash");
                         const s = new Date(table.startTime || new Date());
                         setCheckoutStartDate(formatDateInput(s));
                         setCheckoutStartTime(formatTimeInput(s));
@@ -681,7 +678,6 @@ function TrangQuanLyBan({
           busy={busy}
           checkoutEndDate={checkoutEndDate}
           checkoutEndTime={checkoutEndTime}
-          checkoutPaymentMethod={checkoutPaymentMethod}
           checkoutStartDate={checkoutStartDate}
           checkoutStartTime={checkoutStartTime}
           checkoutTable={checkoutTable}
@@ -690,7 +686,6 @@ function TrangQuanLyBan({
           now={now}
           setCheckoutEndDate={setCheckoutEndDate}
           setCheckoutEndTime={setCheckoutEndTime}
-          setCheckoutPaymentMethod={setCheckoutPaymentMethod}
           setCheckoutStartDate={setCheckoutStartDate}
           setCheckoutStartTime={setCheckoutStartTime}
           setCheckoutTable={setCheckoutTable}

@@ -91,7 +91,6 @@ const mapBill = (r, items = []) => ({
   items,
   itemsTotal: r.items_total,
   totalAmount: r.total_amount,
-  paymentMethod: r.payment_method || "cash",
 });
 
 // Lấy 1 bàn kèm danh sách món. db có thể là pool hoặc client trong transaction.
@@ -134,10 +133,6 @@ const itemsText = (items) =>
         .join(", ")
     : "(không có món)";
 
-const PAYMENT_LABELS = { cash: "Tiền mặt", transfer: "Chuyển khoản" };
-const normalizePaymentMethod = (v) =>
-  v === "transfer" ? "transfer" : "cash";
-
 function diffBill(before, after) {
   const changes = [];
   const add = (label, from, to) => {
@@ -158,11 +153,6 @@ function diffBill(before, after) {
     "Tổng thanh toán",
     fmtMoney(before.totalAmount),
     fmtMoney(after.totalAmount),
-  );
-  add(
-    "Phương thức thanh toán",
-    PAYMENT_LABELS[before.paymentMethod || "cash"] || "Tiền mặt",
-    PAYMENT_LABELS[after.paymentMethod || "cash"] || "Tiền mặt",
   );
   return changes;
 }
@@ -720,8 +710,7 @@ app.post("/api/tables/:id/order", async (req, res) => {
 // Đóng bàn và thanh toán
 app.post("/api/tables/:id/close", async (req, res) => {
   const tableId = toId(req.params.id);
-  const { customStartTime, customEndTime, paymentMethod } = req.body || {};
-  const payMethod = normalizePaymentMethod(paymentMethod);
+  const { customStartTime, customEndTime } = req.body || {};
 
   const bill = await withTx(async (db) => {
     const table = tableId && (await loadTable(db, tableId, true));
@@ -758,8 +747,8 @@ app.post("/api/tables/:id/close", async (req, res) => {
 
     const b = await db.query(
       `INSERT INTO bills
-         (table_name, hourly_rate, start_time, end_time, duration_hours, table_fee, items_total, total_amount, payment_method)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+         (table_name, hourly_rate, start_time, end_time, duration_hours, table_fee, items_total, total_amount)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
       [
         table.name,
         table.hourly_rate,
@@ -769,7 +758,6 @@ app.post("/api/tables/:id/close", async (req, res) => {
         tableFee,
         itemsTotal,
         totalAmount,
-        payMethod,
       ],
     );
     const billId = b.rows[0].id;
@@ -1119,7 +1107,7 @@ app.get("/api/bills", async (req, res) => {
 // Cập nhật hóa đơn (tính lại tiền giờ, tiền món, tổng tiền & đối chiếu tồn kho phía server)
 app.put("/api/bills/:id", async (req, res) => {
   const billId = toId(req.params.id);
-  const { startTime, endTime, items, paymentMethod } = req.body || {};
+  const { startTime, endTime, items } = req.body || {};
 
   const bill = await withTx(async (db) => {
     const cur = billId
@@ -1281,10 +1269,6 @@ app.put("/api/bills/:id", async (req, res) => {
       0,
     );
     const totalAmount = tableFee + itemsTotal;
-    const nextPaymentMethod =
-      paymentMethod !== undefined
-        ? normalizePaymentMethod(paymentMethod)
-        : before.paymentMethod || "cash";
 
     await db.query(
       `UPDATE bills
@@ -1294,9 +1278,8 @@ app.put("/api/bills/:id", async (req, res) => {
               duration_hours = $4,
               table_fee = $5,
               items_total = $6,
-              total_amount = $7,
-              payment_method = $8
-        WHERE id = $9`,
+              total_amount = $7
+        WHERE id = $8`,
       [
         hourlyRate,
         newStart,
@@ -1305,7 +1288,6 @@ app.put("/api/bills/:id", async (req, res) => {
         tableFee,
         itemsTotal,
         totalAmount,
-        nextPaymentMethod,
         billId,
       ],
     );

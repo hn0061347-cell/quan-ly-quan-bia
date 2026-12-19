@@ -17,7 +17,6 @@ function TrangDoanhThu({ bills, canEdit = false, tables, products, onRefresh }) 
   const [editBillEndDate, setEditBillEndDate] = useState("");
   const [editBillEndTime, setEditBillEndTime] = useState("");
   const [editBillItems, setEditBillItems] = useState([]);
-  const [editBillPaymentMethod, setEditBillPaymentMethod] = useState("cash");
   const [productToAdd, setProductToAdd] = useState("");
 
   const updateEditBillItemQuantity = (targetItem, delta) => {
@@ -123,7 +122,6 @@ function TrangDoanhThu({ bills, canEdit = false, tables, products, onRefresh }) 
           startTime: sDate.toISOString(),
           endTime: eDate.toISOString(),
           items: editBillItems,
-          paymentMethod: editBillPaymentMethod,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -178,7 +176,6 @@ function TrangDoanhThu({ bills, canEdit = false, tables, products, onRefresh }) 
       editBillStartTime !== formatTimeInput(origStart) ||
       editBillEndDate !== formatDateInput(origEnd) ||
       editBillEndTime !== formatTimeInput(origEnd) ||
-      editBillPaymentMethod !== (editingBill.paymentMethod || "cash") ||
       JSON.stringify(editBillItems) !== JSON.stringify(editingBill.items || []);
     if (changed) {
       alert("Bạn có thay đổi chưa lưu. Hãy bấm 'Lưu hóa đơn' trước khi in!");
@@ -186,13 +183,6 @@ function TrangDoanhThu({ bills, canEdit = false, tables, products, onRefresh }) 
     }
     setPrintingBill(editingBill);
   };
-
-  const cashTotal = bills
-    .filter((b) => (b.paymentMethod || "cash") !== "transfer")
-    .reduce((sum, b) => sum + (b.totalAmount || 0), 0);
-  const transferTotal = bills
-    .filter((b) => b.paymentMethod === "transfer")
-    .reduce((sum, b) => sum + (b.totalAmount || 0), 0);
 
   return (
     <div>
@@ -335,16 +325,6 @@ function TrangDoanhThu({ bills, canEdit = false, tables, products, onRefresh }) 
               .toLocaleString()}
             đ
           </h2>
-          <div
-            style={{
-              marginTop: "6px",
-              fontSize: "11px",
-              color: "var(--text-sub)",
-            }}
-          >
-            TM: {cashTotal.toLocaleString()}đ · CK:{" "}
-            {transferTotal.toLocaleString()}đ
-          </div>
         </div>
       </div>
 
@@ -375,43 +355,14 @@ function TrangDoanhThu({ bills, canEdit = false, tables, products, onRefresh }) 
             .map((b) => (
               <div key={b.id} className="bill-row">
                 <div>
-                  <div
+                  <strong
                     style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "8px",
-                      flexWrap: "wrap",
+                      fontSize: "14px",
+                      color: "var(--text-main)",
                     }}
                   >
-                    <strong
-                      style={{
-                        fontSize: "14px",
-                        color: "var(--text-main)",
-                      }}
-                    >
-                      {b.tableName}
-                    </strong>
-                    <span
-                      style={{
-                        padding: "2px 7px",
-                        borderRadius: "999px",
-                        fontSize: "10px",
-                        fontWeight: 700,
-                        background:
-                          b.paymentMethod === "transfer"
-                            ? "var(--bg-active)"
-                            : "var(--bg-hover)",
-                        color:
-                          b.paymentMethod === "transfer"
-                            ? "var(--accent)"
-                            : "var(--text-sub)",
-                      }}
-                    >
-                      {b.paymentMethod === "transfer"
-                        ? "Chuyển khoản"
-                        : "Tiền mặt"}
-                    </span>
-                  </div>
+                    {b.tableName}
+                  </strong>
                   <div
                     style={{
                       fontSize: "11px",
@@ -460,7 +411,6 @@ function TrangDoanhThu({ bills, canEdit = false, tables, products, onRefresh }) 
                     onClick={() => {
                       setEditingBill(b);
                       setEditBillItems([...b.items]);
-                      setEditBillPaymentMethod(b.paymentMethod || "cash");
                       const s = new Date(b.startTime);
                       setEditBillStartDate(formatDateInput(s));
                       setEditBillStartTime(formatTimeInput(s));
@@ -517,7 +467,6 @@ function TrangDoanhThu({ bills, canEdit = false, tables, products, onRefresh }) 
           editBillEndDate={editBillEndDate}
           editBillEndTime={editBillEndTime}
           editBillItems={editBillItems}
-          editBillPaymentMethod={editBillPaymentMethod}
           editBillStartDate={editBillStartDate}
           editBillStartTime={editBillStartTime}
           editingBill={editingBill}
@@ -529,7 +478,6 @@ function TrangDoanhThu({ bills, canEdit = false, tables, products, onRefresh }) 
           products={products}
           setEditBillEndDate={setEditBillEndDate}
           setEditBillEndTime={setEditBillEndTime}
-          setEditBillPaymentMethod={setEditBillPaymentMethod}
           setEditBillStartDate={setEditBillStartDate}
           setEditBillStartTime={setEditBillStartTime}
           setEditingBill={setEditingBill}

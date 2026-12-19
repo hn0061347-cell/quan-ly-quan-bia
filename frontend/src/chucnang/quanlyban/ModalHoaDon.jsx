@@ -38,12 +38,6 @@ function ModalHoaDon({ billData, setShowBill }) {
             <span>
               <strong>Thời lượng:</strong> {billData.durationHours} giờ
             </span>
-            <span>
-              <strong>Thanh toán:</strong>{" "}
-              {billData.paymentMethod === "transfer"
-                ? "Chuyển khoản"
-                : "Tiền mặt"}
-            </span>
           </div>
           <div className="line">
             <span>Tiền giờ ({billData.durationHours}h):</span>

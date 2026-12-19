@@ -4,7 +4,6 @@ function ModalThanhToan({
   busy = false,
   checkoutEndDate,
   checkoutEndTime,
-  checkoutPaymentMethod = "cash",
   checkoutStartDate,
   checkoutStartTime,
   checkoutTable,
@@ -13,7 +12,6 @@ function ModalThanhToan({
   now,
   setCheckoutEndDate,
   setCheckoutEndTime,
-  setCheckoutPaymentMethod,
   setCheckoutStartDate,
   setCheckoutStartTime,
   setCheckoutTable,
@@ -224,48 +222,6 @@ function ModalThanhToan({
               Thời gian ra không được nhỏ hơn thời gian vào!
             </div>
           )}
-        </div>
-
-        {/* PHƯƠNG THỨC THANH TOÁN */}
-        <div style={{ marginBottom: "16px" }}>
-          <div
-            style={{
-              fontSize: "11px",
-              color: "var(--text-sub)",
-              marginBottom: "6px",
-            }}
-          >
-            Phương thức thanh toán:
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
-            {[
-              ["cash", "Tiền mặt"],
-              ["transfer", "Chuyển khoản"],
-            ].map(([val, label]) => {
-              const active = checkoutPaymentMethod === val;
-              return (
-                <button
-                  key={val}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => setCheckoutPaymentMethod(val)}
-                  style={{
-                    padding: "9px 10px",
-                    borderRadius: "8px",
-                    fontSize: "12px",
-                    fontWeight: 600,
-                    border: active
-                      ? "2px solid var(--accent)"
-                      : "1px solid var(--border-color)",
-                    background: active ? "var(--bg-active)" : "var(--bg-card)",
-                    color: "var(--text-main)",
-                  }}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
         </div>
 
         <div

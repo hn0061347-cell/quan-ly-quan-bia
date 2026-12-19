@@ -139,9 +139,6 @@ function App() {
     : billsInPeriod.filter(
         (b) =>
           (b.tableName || "").toLowerCase().includes(q) ||
-          (b.paymentMethod === "transfer" ? "chuyển khoản" : "tiền mặt").includes(
-            q,
-          ) ||
           (b.items || []).some((it) =>
             (it.name || "").toLowerCase().includes(q),
           ),
@@ -153,7 +150,7 @@ function App() {
       : active === "Kho hàng"
         ? "Tìm sản phẩm, danh mục..."
         : active === "Doanh thu & Hóa đơn"
-          ? "Tìm theo tên bàn, món, thanh toán..."
+          ? "Tìm theo tên bàn, món..."
           : "Tìm tên mặt hàng...";
 
   const handleLogin = (user, token) => {
