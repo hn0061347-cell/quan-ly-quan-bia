@@ -101,7 +101,7 @@ function ModalGoiMon({
               <strong style={{ color: "var(--text-main)" }}>
                 Món đã gọi ({orderedItems.reduce((s, it) => s + it.quantity, 0)})
               </strong>
-              <strong style={{ color: "#0b4f9c" }}>
+              <strong style={{ color: "var(--accent)" }}>
                 Tổng: {orderedTotal.toLocaleString()}đ
               </strong>
             </div>
@@ -206,7 +206,7 @@ function ModalGoiMon({
                     style={{
                       minWidth: "78px",
                       textAlign: "right",
-                      color: "#0b4f9c",
+                      color: "var(--accent)",
                       fontSize: "13px",
                     }}
                   >
@@ -357,7 +357,7 @@ function ModalGoiMon({
                         : `Kho: ${p.stock}`}
                     </small>
                   </div>
-                  <b style={{ color: "#0b4f9c", fontSize: "14px" }}>
+                  <b style={{ color: "var(--accent)", fontSize: "14px" }}>
                     {p.price.toLocaleString()}đ
                   </b>
                 </div>

@@ -8,7 +8,7 @@ import {
 import ModalHoaDon from "../quanlyban/ModalHoaDon";
 import ModalSuaHoaDon from "./ModalSuaHoaDon";
 
-function TrangDoanhThu({ bills, tables, products, onRefresh }) {
+function TrangDoanhThu({ bills, canEdit = false, tables, products, onRefresh }) {
   const [editingBill, setEditingBill] = useState(null);
   const [printingBill, setPrintingBill] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -17,6 +17,7 @@ function TrangDoanhThu({ bills, tables, products, onRefresh }) {
   const [editBillEndDate, setEditBillEndDate] = useState("");
   const [editBillEndTime, setEditBillEndTime] = useState("");
   const [editBillItems, setEditBillItems] = useState([]);
+  const [editBillPaymentMethod, setEditBillPaymentMethod] = useState("cash");
   const [productToAdd, setProductToAdd] = useState("");
 
   const updateEditBillItemQuantity = (targetItem, delta) => {
@@ -67,12 +68,14 @@ function TrangDoanhThu({ bills, tables, products, onRefresh }) {
   let computedTableFee = 0;
   let computedItemsTotal = 0;
   let computedTotalAmount = 0;
+  let isTimeRangeValid = true;
 
   if (editingBill) {
     const sDate = parseISODateTimeInput(editBillStartDate, editBillStartTime);
     const eDate = parseISODateTimeInput(editBillEndDate, editBillEndTime);
+    isTimeRangeValid = Boolean(sDate && eDate && eDate >= sDate);
 
-    if (sDate && eDate && eDate >= sDate) {
+    if (isTimeRangeValid) {
       computedDuration = Math.max(0, (eDate - sDate) / (1000 * 60 * 60));
     }
 
@@ -120,6 +123,7 @@ function TrangDoanhThu({ bills, tables, products, onRefresh }) {
           startTime: sDate.toISOString(),
           endTime: eDate.toISOString(),
           items: editBillItems,
+          paymentMethod: editBillPaymentMethod,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -136,6 +140,59 @@ function TrangDoanhThu({ bills, tables, products, onRefresh }) {
       setBusy(false);
     }
   };
+
+  const handleDeleteBill = async (bill) => {
+    if (!canEdit || busy) return;
+    if (
+      !window.confirm(
+        `Xóa hóa đơn ${bill.tableName} (${bill.totalAmount.toLocaleString()}đ)? Các món có theo dõi kho trong hóa đơn sẽ được hoàn lại tồn kho.`,
+      )
+    )
+      return;
+    setBusy(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/bills/${bill.id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        if (editingBill?.id === bill.id) setEditingBill(null);
+        onRefresh();
+      } else {
+        alert(data.message || "Không thể xóa hóa đơn!");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Không thể kết nối máy chủ!");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePrintFromEditModal = () => {
+    if (!editingBill) return;
+    const origStart = new Date(editingBill.startTime);
+    const origEnd = new Date(editingBill.endTime);
+    const changed =
+      editBillStartDate !== formatDateInput(origStart) ||
+      editBillStartTime !== formatTimeInput(origStart) ||
+      editBillEndDate !== formatDateInput(origEnd) ||
+      editBillEndTime !== formatTimeInput(origEnd) ||
+      editBillPaymentMethod !== (editingBill.paymentMethod || "cash") ||
+      JSON.stringify(editBillItems) !== JSON.stringify(editingBill.items || []);
+    if (changed) {
+      alert("Bạn có thay đổi chưa lưu. Hãy bấm 'Lưu hóa đơn' trước khi in!");
+      return;
+    }
+    setPrintingBill(editingBill);
+  };
+
+  const cashTotal = bills
+    .filter((b) => (b.paymentMethod || "cash") !== "transfer")
+    .reduce((sum, b) => sum + (b.totalAmount || 0), 0);
+  const transferTotal = bills
+    .filter((b) => b.paymentMethod === "transfer")
+    .reduce((sum, b) => sum + (b.totalAmount || 0), 0);
 
   return (
     <div>
@@ -270,7 +327,7 @@ function TrangDoanhThu({ bills, tables, products, onRefresh }) {
             style={{
               margin: "8px 0 0",
               fontSize: "22px",
-              color: "#0b4f9c",
+              color: "var(--accent)",
             }}
           >
             {bills
@@ -278,6 +335,16 @@ function TrangDoanhThu({ bills, tables, products, onRefresh }) {
               .toLocaleString()}
             đ
           </h2>
+          <div
+            style={{
+              marginTop: "6px",
+              fontSize: "11px",
+              color: "var(--text-sub)",
+            }}
+          >
+            TM: {cashTotal.toLocaleString()}đ · CK:{" "}
+            {transferTotal.toLocaleString()}đ
+          </div>
         </div>
       </div>
 
@@ -301,29 +368,50 @@ function TrangDoanhThu({ bills, tables, products, onRefresh }) {
         >
           Lịch sử hóa đơn gần đây
         </div>
-        <div
-          style={{
-            padding: "10px 20px",
-            display: "grid",
-            gap: "10px",
-            maxHeight: "400px",
-            overflowY: "auto",
-          }}
-        >
+        <div className="bills-list">
           {bills
             .slice()
             .reverse()
             .map((b) => (
               <div key={b.id} className="bill-row">
                 <div>
-                  <strong
+                  <div
                     style={{
-                      fontSize: "14px",
-                      color: "var(--text-main)",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "8px",
+                      flexWrap: "wrap",
                     }}
                   >
-                    {b.tableName}
-                  </strong>
+                    <strong
+                      style={{
+                        fontSize: "14px",
+                        color: "var(--text-main)",
+                      }}
+                    >
+                      {b.tableName}
+                    </strong>
+                    <span
+                      style={{
+                        padding: "2px 7px",
+                        borderRadius: "999px",
+                        fontSize: "10px",
+                        fontWeight: 700,
+                        background:
+                          b.paymentMethod === "transfer"
+                            ? "var(--bg-active)"
+                            : "var(--bg-hover)",
+                        color:
+                          b.paymentMethod === "transfer"
+                            ? "var(--accent)"
+                            : "var(--text-sub)",
+                      }}
+                    >
+                      {b.paymentMethod === "transfer"
+                        ? "Chuyển khoản"
+                        : "Tiền mặt"}
+                    </span>
+                  </div>
                   <div
                     style={{
                       fontSize: "11px",
@@ -353,12 +441,13 @@ function TrangDoanhThu({ bills, tables, products, onRefresh }) {
                       Giờ: {(b.tableFee || 0).toLocaleString()}đ | Món:{" "}
                       {(b.itemsTotal || 0).toLocaleString()}đ
                     </div>
-                    <strong style={{ color: "#0b4f9c", fontSize: "15px" }}>
+                    <strong style={{ color: "var(--accent)", fontSize: "15px" }}>
                       {b.totalAmount.toLocaleString()}đ
                     </strong>
                   </div>
                   <button
                     className="secondary"
+                    disabled={busy}
                     style={{ padding: "6px 10px", fontSize: "11px" }}
                     onClick={() => setPrintingBill(b)}
                   >
@@ -366,10 +455,12 @@ function TrangDoanhThu({ bills, tables, products, onRefresh }) {
                   </button>
                   <button
                     className="secondary"
+                    disabled={busy}
                     style={{ padding: "6px 10px", fontSize: "11px" }}
                     onClick={() => {
                       setEditingBill(b);
                       setEditBillItems([...b.items]);
+                      setEditBillPaymentMethod(b.paymentMethod || "cash");
                       const s = new Date(b.startTime);
                       setEditBillStartDate(formatDateInput(s));
                       setEditBillStartTime(formatTimeInput(s));
@@ -380,6 +471,23 @@ function TrangDoanhThu({ bills, tables, products, onRefresh }) {
                   >
                     Chi tiết / Sửa
                   </button>
+                  {canEdit && (
+                    <button
+                      disabled={busy}
+                      onClick={() => handleDeleteBill(b)}
+                      style={{
+                        padding: "6px 10px",
+                        fontSize: "11px",
+                        fontWeight: 600,
+                        borderRadius: "7px",
+                        border: "1px solid #fca5a5",
+                        background: "transparent",
+                        color: "#dc2626",
+                      }}
+                    >
+                      Xóa
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -409,16 +517,19 @@ function TrangDoanhThu({ bills, tables, products, onRefresh }) {
           editBillEndDate={editBillEndDate}
           editBillEndTime={editBillEndTime}
           editBillItems={editBillItems}
+          editBillPaymentMethod={editBillPaymentMethod}
           editBillStartDate={editBillStartDate}
           editBillStartTime={editBillStartTime}
           editingBill={editingBill}
           handleAddEditBillItem={handleAddEditBillItem}
           handleUpdateBill={handleUpdateBill}
-          onPrint={() => setPrintingBill(editingBill)}
+          isTimeRangeValid={isTimeRangeValid}
+          onPrint={handlePrintFromEditModal}
           productToAdd={productToAdd}
           products={products}
           setEditBillEndDate={setEditBillEndDate}
           setEditBillEndTime={setEditBillEndTime}
+          setEditBillPaymentMethod={setEditBillPaymentMethod}
           setEditBillStartDate={setEditBillStartDate}
           setEditBillStartTime={setEditBillStartTime}
           setEditingBill={setEditingBill}

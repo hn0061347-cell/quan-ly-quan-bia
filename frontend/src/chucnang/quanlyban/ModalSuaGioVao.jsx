@@ -1,4 +1,5 @@
 function ModalSuaGioVao({
+  busy = false,
   editTableTime,
   handleUpdateStartTime,
   newStartDateInput,
@@ -8,7 +9,10 @@ function ModalSuaGioVao({
   setNewStartTimeInput,
 }) {
   return (
-    <div className="modal-backdrop" onClick={() => setEditTableTime(null)}>
+    <div
+      className="modal-backdrop"
+      onClick={() => !busy && setEditTableTime(null)}
+    >
       <div
         className="bill-modal"
         onClick={(e) => e.stopPropagation()}
@@ -85,12 +89,17 @@ function ModalSuaGioVao({
         >
           <button
             className="secondary"
+            disabled={busy}
             onClick={() => setEditTableTime(null)}
           >
             Hủy
           </button>
-          <button className="primary" onClick={handleUpdateStartTime}>
-            Lưu thay đổi
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={handleUpdateStartTime}
+          >
+            {busy ? "Đang lưu..." : "Lưu thay đổi"}
           </button>
         </div>
       </div>

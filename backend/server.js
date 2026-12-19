@@ -91,6 +91,7 @@ const mapBill = (r, items = []) => ({
   items,
   itemsTotal: r.items_total,
   totalAmount: r.total_amount,
+  paymentMethod: r.payment_method || "cash",
 });
 
 // Lấy 1 bàn kèm danh sách món. db có thể là pool hoặc client trong transaction.
@@ -133,6 +134,10 @@ const itemsText = (items) =>
         .join(", ")
     : "(không có món)";
 
+const PAYMENT_LABELS = { cash: "Tiền mặt", transfer: "Chuyển khoản" };
+const normalizePaymentMethod = (v) =>
+  v === "transfer" ? "transfer" : "cash";
+
 function diffBill(before, after) {
   const changes = [];
   const add = (label, from, to) => {
@@ -153,6 +158,11 @@ function diffBill(before, after) {
     "Tổng thanh toán",
     fmtMoney(before.totalAmount),
     fmtMoney(after.totalAmount),
+  );
+  add(
+    "Phương thức thanh toán",
+    PAYMENT_LABELS[before.paymentMethod || "cash"] || "Tiền mặt",
+    PAYMENT_LABELS[after.paymentMethod || "cash"] || "Tiền mặt",
   );
   return changes;
 }
@@ -240,7 +250,7 @@ const isAdminOnly = (method, path) => {
   if (/^\/products/.test(path)) return method !== "GET"; // thêm/xóa/đổi danh mục sản phẩm
   if (/^\/inventory/.test(path)) return method !== "GET"; // nhân viên chỉ XEM kho, không xuất/nhập
   if (/^\/bills/.test(path)) return method !== "GET" && method !== "PUT"; // nhân viên được xem và sửa hóa đơn
-  return /^\/(employees|users|attendance)/.test(path);
+  return /^\/(users|attendance)/.test(path);
 };
 
 // Chống dò mật khẩu (brute-force): tối đa 10 lần sai / 15 phút theo IP
@@ -710,7 +720,8 @@ app.post("/api/tables/:id/order", async (req, res) => {
 // Đóng bàn và thanh toán
 app.post("/api/tables/:id/close", async (req, res) => {
   const tableId = toId(req.params.id);
-  const { customStartTime, customEndTime } = req.body || {};
+  const { customStartTime, customEndTime, paymentMethod } = req.body || {};
+  const payMethod = normalizePaymentMethod(paymentMethod);
 
   const bill = await withTx(async (db) => {
     const table = tableId && (await loadTable(db, tableId, true));
@@ -747,8 +758,8 @@ app.post("/api/tables/:id/close", async (req, res) => {
 
     const b = await db.query(
       `INSERT INTO bills
-         (table_name, hourly_rate, start_time, end_time, duration_hours, table_fee, items_total, total_amount)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+         (table_name, hourly_rate, start_time, end_time, duration_hours, table_fee, items_total, total_amount, payment_method)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
       [
         table.name,
         table.hourly_rate,
@@ -758,6 +769,7 @@ app.post("/api/tables/:id/close", async (req, res) => {
         tableFee,
         itemsTotal,
         totalAmount,
+        payMethod,
       ],
     );
     const billId = b.rows[0].id;
@@ -966,10 +978,12 @@ app.put("/api/products/:id", async (req, res) => {
     const isTracked =
       trackStock === undefined ? existing.track_stock : trackStock !== false;
     let nextStock = existing.stock;
+    let enabledTrackingWithStock = false;
     if (!isTracked) {
       nextStock = null;
     } else if (existing.stock === null) {
       nextStock = Math.max(0, Math.floor(Number(stock)) || 0);
+      enabledTrackingWithStock = nextStock > 0;
     }
 
     const r = await db.query(
@@ -990,7 +1004,15 @@ app.put("/api/products/:id", async (req, res) => {
         id,
       ],
     );
-    return mapProduct(r.rows[0]);
+    const updated = mapProduct(r.rows[0]);
+    if (enabledTrackingWithStock) {
+      await db.query(
+        `INSERT INTO inventory_logs (product_id, product_name, type, quantity, note)
+         VALUES ($1, $2, 'import', $3, 'Bật theo dõi tồn kho')`,
+        [updated.id, updated.name, nextStock],
+      );
+    }
+    return updated;
   });
 
   res.json({ message: "Cập nhật sản phẩm thành công", product });
@@ -1097,7 +1119,7 @@ app.get("/api/bills", async (req, res) => {
 // Cập nhật hóa đơn (tính lại tiền giờ, tiền món, tổng tiền & đối chiếu tồn kho phía server)
 app.put("/api/bills/:id", async (req, res) => {
   const billId = toId(req.params.id);
-  const { startTime, endTime, items } = req.body || {};
+  const { startTime, endTime, items, paymentMethod } = req.body || {};
 
   const bill = await withTx(async (db) => {
     const cur = billId
@@ -1259,6 +1281,10 @@ app.put("/api/bills/:id", async (req, res) => {
       0,
     );
     const totalAmount = tableFee + itemsTotal;
+    const nextPaymentMethod =
+      paymentMethod !== undefined
+        ? normalizePaymentMethod(paymentMethod)
+        : before.paymentMethod || "cash";
 
     await db.query(
       `UPDATE bills
@@ -1268,8 +1294,9 @@ app.put("/api/bills/:id", async (req, res) => {
               duration_hours = $4,
               table_fee = $5,
               items_total = $6,
-              total_amount = $7
-        WHERE id = $8`,
+              total_amount = $7,
+              payment_method = $8
+        WHERE id = $9`,
       [
         hourlyRate,
         newStart,
@@ -1278,6 +1305,7 @@ app.put("/api/bills/:id", async (req, res) => {
         tableFee,
         itemsTotal,
         totalAmount,
+        nextPaymentMethod,
         billId,
       ],
     );
@@ -1310,64 +1338,54 @@ app.put("/api/bills/:id", async (req, res) => {
   res.json({ message: "Cập nhật hóa đơn thành công", bill });
 });
 
+// Xóa hóa đơn (chỉ chủ quán, hoàn lại tồn kho các món đã tính trong hóa đơn)
+app.delete("/api/bills/:id", async (req, res) => {
+  const billId = toId(req.params.id);
+  if (!billId) {
+    return res.status(404).json({ message: "Không tìm thấy hóa đơn!" });
+  }
+
+  await withTx(async (db) => {
+    const cur = await db.query("SELECT id FROM bills WHERE id = $1 FOR UPDATE", [
+      billId,
+    ]);
+    if (cur.rowCount === 0) {
+      throw new HttpError(404, "Không tìm thấy hóa đơn!");
+    }
+
+    const bill = await loadBill(db, billId);
+    const qtyByPid = new Map();
+    for (const it of bill.items || []) {
+      if (it.productId != null && it.quantity > 0) {
+        qtyByPid.set(it.productId, (qtyByPid.get(it.productId) || 0) + it.quantity);
+      }
+    }
+    const sortedPids = Array.from(qtyByPid.keys()).sort((a, b) => a - b);
+    for (const pid of sortedPids) {
+      const p = await db.query(
+        "SELECT id, track_stock FROM products WHERE id = $1 FOR UPDATE",
+        [pid],
+      );
+      if (p.rowCount > 0 && p.rows[0].track_stock !== false) {
+        await db.query("UPDATE products SET stock = stock + $1 WHERE id = $2", [
+          qtyByPid.get(pid),
+          pid,
+        ]);
+      }
+    }
+
+    await db.query("DELETE FROM bills WHERE id = $1", [billId]);
+  });
+
+  res.json({ message: "Đã xóa hóa đơn và hoàn lại tồn kho!" });
+});
+
 // ==================================================
-// API QUẢN LÝ NHÂN VIÊN
+// API TÀI KHOẢN ĐĂNG NHẬP & CHẤM CÔNG (chỉ chủ quán)
 // ==================================================
 
 const cleanText = (v, max) =>
   typeof v === "string" ? v.trim().slice(0, max) : "";
-
-app.get("/api/employees", async (req, res) => {
-  const r = await query("SELECT * FROM employees ORDER BY id");
-  res.json(r.rows);
-});
-
-app.post("/api/employees", async (req, res) => {
-  const name = cleanText(req.body?.name, 100);
-  if (!name) throw new HttpError(400, "Vui lòng nhập tên nhân viên!");
-  const r = await query(
-    "INSERT INTO employees (name, role, phone, shift) VALUES ($1, $2, $3, $4) RETURNING *",
-    [
-      name,
-      cleanText(req.body.role, 100),
-      cleanText(req.body.phone, 20),
-      cleanText(req.body.shift, 50),
-    ],
-  );
-  res.status(201).json(r.rows[0]);
-});
-
-app.put("/api/employees/:id", async (req, res) => {
-  const id = toId(req.params.id);
-  const name = cleanText(req.body?.name, 100);
-  if (!id) throw new HttpError(400, "Mã nhân viên không hợp lệ!");
-  if (!name) throw new HttpError(400, "Vui lòng nhập tên nhân viên!");
-  const r = await query(
-    "UPDATE employees SET name=$1, role=$2, phone=$3, shift=$4 WHERE id=$5 RETURNING *",
-    [
-      name,
-      cleanText(req.body.role, 100),
-      cleanText(req.body.phone, 20),
-      cleanText(req.body.shift, 50),
-      id,
-    ],
-  );
-  if (r.rowCount === 0) throw new HttpError(404, "Không tìm thấy nhân viên!");
-  res.json(r.rows[0]);
-});
-
-app.delete("/api/employees/:id", async (req, res) => {
-  const id = toId(req.params.id);
-  const r = id
-    ? await query("DELETE FROM employees WHERE id = $1", [id])
-    : { rowCount: 0 };
-  if (r.rowCount === 0) throw new HttpError(404, "Không tìm thấy nhân viên!");
-  res.json({ message: "Đã xóa nhân viên" });
-});
-
-// ==================================================
-// API TÀI KHOẢN ĐĂNG NHẬP (chỉ chủ quán)
-// ==================================================
 
 // Đăng xuất = check-out (đóng các ca đang mở và thu hồi token hiện tại)
 app.post("/api/auth/logout", async (req, res) => {

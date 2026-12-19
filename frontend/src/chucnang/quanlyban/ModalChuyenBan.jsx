@@ -150,7 +150,7 @@ function ModalChuyenBan({
                       padding: "9px 10px",
                       borderRadius: "8px",
                       border: isSelected
-                        ? "2px solid #0b4f9c"
+                        ? "2px solid var(--accent)"
                         : "1px solid var(--border-color)",
                       background: isSelected
                         ? "var(--bg-active)"

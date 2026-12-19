@@ -176,7 +176,7 @@ function TabQuanLyKho({
                         fontWeight: "700",
                         fontSize: "12px",
                         background: p.stock <= 5 ? "#fee2e2" : "var(--bg-sub)",
-                        color: p.stock <= 5 ? "#dc2626" : "#0b4f9c",
+                        color: p.stock <= 5 ? "#dc2626" : "var(--accent)",
                         border: "1px solid var(--border-color)",
                       }}
                     >

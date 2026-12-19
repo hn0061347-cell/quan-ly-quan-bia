@@ -37,6 +37,7 @@ function TrangQuanLyBan({
   const [checkoutEndDate, setCheckoutEndDate] = useState("");
   const [checkoutEndTime, setCheckoutEndTime] = useState("");
   const [checkoutTimeEdited, setCheckoutTimeEdited] = useState(false);
+  const [checkoutPaymentMethod, setCheckoutPaymentMethod] = useState("cash");
   const [transferTable, setTransferTable] = useState(null);
   const [targetTableId, setTargetTableId] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -246,7 +247,7 @@ function TrangQuanLyBan({
 
   const handleConfirmCheckout = async () => {
     if (!checkoutTable || busy) return;
-    let payload = {};
+    let payload = { paymentMethod: checkoutPaymentMethod };
     if (checkoutTimeEdited) {
       const sDate = parseISODateTimeInput(checkoutStartDate, checkoutStartTime);
       const eDate = parseISODateTimeInput(checkoutEndDate, checkoutEndTime);
@@ -259,6 +260,7 @@ function TrangQuanLyBan({
         return;
       }
       payload = {
+        paymentMethod: checkoutPaymentMethod,
         customStartTime: sDate.toISOString(),
         customEndTime: eDate.toISOString(),
       };
@@ -583,7 +585,7 @@ function TrangQuanLyBan({
                         : ""}
                       :
                     </span>
-                    <strong style={{ color: "#0b4f9c" }}>
+                    <strong style={{ color: "var(--accent)" }}>
                       {itemsTotal.toLocaleString()}đ
                     </strong>
                   </div>
@@ -630,6 +632,7 @@ function TrangQuanLyBan({
                         e.stopPropagation();
                         setCheckoutTable(table);
                         setCheckoutTimeEdited(false);
+                        setCheckoutPaymentMethod("cash");
                         const s = new Date(table.startTime || new Date());
                         setCheckoutStartDate(formatDateInput(s));
                         setCheckoutStartTime(formatTimeInput(s));
@@ -651,6 +654,7 @@ function TrangQuanLyBan({
       {/* CÁC MODAL CỦA TAB QUẢN LÝ BÀN */}
       {showTableModal && (
         <ModalThemSuaBan
+          busy={busy}
           editingTable={editingTable}
           handleSaveTable={handleSaveTable}
           setShowTableModal={setShowTableModal}
@@ -661,6 +665,7 @@ function TrangQuanLyBan({
 
       {editTableTime && (
         <ModalSuaGioVao
+          busy={busy}
           editTableTime={editTableTime}
           handleUpdateStartTime={handleUpdateStartTime}
           newStartDateInput={newStartDateInput}
@@ -676,6 +681,7 @@ function TrangQuanLyBan({
           busy={busy}
           checkoutEndDate={checkoutEndDate}
           checkoutEndTime={checkoutEndTime}
+          checkoutPaymentMethod={checkoutPaymentMethod}
           checkoutStartDate={checkoutStartDate}
           checkoutStartTime={checkoutStartTime}
           checkoutTable={checkoutTable}
@@ -684,6 +690,7 @@ function TrangQuanLyBan({
           now={now}
           setCheckoutEndDate={setCheckoutEndDate}
           setCheckoutEndTime={setCheckoutEndTime}
+          setCheckoutPaymentMethod={setCheckoutPaymentMethod}
           setCheckoutStartDate={setCheckoutStartDate}
           setCheckoutStartTime={setCheckoutStartTime}
           setCheckoutTable={setCheckoutTable}

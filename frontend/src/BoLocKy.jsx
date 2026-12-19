@@ -137,7 +137,7 @@ function BoLocKy({ ky, setKy }) {
         {ky.mode === "month" ? "Tháng này" : "Hôm nay"}
       </button>
 
-      <strong style={{ marginLeft: "auto", fontSize: "14px" }}>
+      <strong className="bo-loc-label">
         Đang xem: {nhanKy(ky)}
       </strong>
     </div>

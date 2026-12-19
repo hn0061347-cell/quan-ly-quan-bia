@@ -7,16 +7,19 @@ function ModalSuaHoaDon({
   editBillEndDate,
   editBillEndTime,
   editBillItems,
+  editBillPaymentMethod = "cash",
   editBillStartDate,
   editBillStartTime,
   editingBill,
   handleAddEditBillItem,
   handleUpdateBill,
+  isTimeRangeValid = true,
   onPrint,
   productToAdd,
   products,
   setEditBillEndDate,
   setEditBillEndTime,
+  setEditBillPaymentMethod,
   setEditBillStartDate,
   setEditBillStartTime,
   setEditingBill,
@@ -24,7 +27,10 @@ function ModalSuaHoaDon({
   updateEditBillItemQuantity,
 }) {
   return (
-    <div className="modal-backdrop" onClick={() => setEditingBill(null)}>
+    <div
+      className="modal-backdrop"
+      onClick={() => !busy && setEditingBill(null)}
+    >
       <div
         className="bill-modal"
         onClick={(e) => e.stopPropagation()}
@@ -277,12 +283,59 @@ function ModalSuaHoaDon({
               justifyContent: "space-between",
               borderTop: "1px solid var(--border-color)",
               paddingTop: "4px",
-              color: "#0b4f9c",
+              color: "var(--accent)",
               fontSize: "14px",
             }}
           >
             <span>Tổng cộng:</span>{" "}
             <strong>{computedTotalAmount.toLocaleString()}đ</strong>
+          </div>
+          {!isTimeRangeValid && (
+            <div style={{ color: "#dc2626", fontSize: "11px" }}>
+              Thời gian ra không được nhỏ hơn thời gian vào!
+            </div>
+          )}
+        </div>
+
+        <div style={{ marginBottom: "15px" }}>
+          <label
+            style={{
+              display: "block",
+              fontSize: "11px",
+              color: "var(--text-sub)",
+              marginBottom: "6px",
+            }}
+          >
+            Phương thức thanh toán:
+          </label>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+            {[
+              ["cash", "Tiền mặt"],
+              ["transfer", "Chuyển khoản"],
+            ].map(([val, label]) => {
+              const active = editBillPaymentMethod === val;
+              return (
+                <button
+                  key={val}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setEditBillPaymentMethod(val)}
+                  style={{
+                    padding: "8px 10px",
+                    borderRadius: "8px",
+                    fontSize: "12px",
+                    fontWeight: 600,
+                    border: active
+                      ? "2px solid var(--accent)"
+                      : "1px solid var(--border-color)",
+                    background: active ? "var(--bg-active)" : "var(--bg-card)",
+                    color: "var(--text-main)",
+                  }}
+                >
+                  {label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -313,7 +366,7 @@ function ModalSuaHoaDon({
           </button>
           <button
             className="primary"
-            disabled={busy}
+            disabled={busy || !isTimeRangeValid}
             onClick={handleUpdateBill}
           >
             {busy ? "Đang lưu..." : "Lưu hóa đơn"}

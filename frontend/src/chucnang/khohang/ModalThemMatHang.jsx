@@ -39,7 +39,7 @@ function ModalThemMatHang({
           setShowCategoryDropdown(false);
           setEditingCatItem(null);
         }}
-        style={{ width: "430px", padding: "22px", overflow: "visible" }}
+        style={{ width: "430px", padding: "22px" }}
       >
         <div
           style={{

@@ -25,12 +25,23 @@ function App() {
   const [bills, setBills] = useState([]);
   const [inventoryLogs, setInventoryLogs] = useState([]);
   const [categories, setCategories] = useState(() => {
-    const saved = localStorage.getItem("billiards_categories");
-    return saved ? JSON.parse(saved) : INITIAL_CATEGORIES;
+    try {
+      const saved = localStorage.getItem("billiards_categories");
+      const parsed = saved ? JSON.parse(saved) : null;
+      return Array.isArray(parsed) && parsed.length > 0
+        ? parsed
+        : INITIAL_CATEGORIES;
+    } catch {
+      return INITIAL_CATEGORIES;
+    }
   });
 
   useEffect(() => {
-    localStorage.setItem("billiards_categories", JSON.stringify(categories));
+    try {
+      localStorage.setItem("billiards_categories", JSON.stringify(categories));
+    } catch {
+      // Bỏ qua nếu trình duyệt chặn localStorage
+    }
   }, [categories]);
 
   const [now, setNow] = useState(new Date());
@@ -94,8 +105,17 @@ function App() {
   useEffect(() => {
     if (!currentUser) return;
     fetchData();
-    const interval = setInterval(fetchData, 5000);
-    return () => clearInterval(interval);
+    const interval = setInterval(() => {
+      if (!document.hidden) fetchData();
+    }, 5000);
+    const onVisible = () => {
+      if (!document.hidden) fetchData();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [currentUser, fetchData]);
 
   const isAdmin = currentUser?.role === "admin";
@@ -105,14 +125,36 @@ function App() {
     ? nav
     : nav.filter(([, label]) => STAFF_PAGES.includes(label));
 
+  const q = searchQuery.trim().toLowerCase();
   const visibleTables = tables.filter((t) =>
-    t.name.toLowerCase().includes(searchQuery.toLowerCase()),
+    t.name.toLowerCase().includes(q),
   );
   const filteredProducts = products.filter(
     (p) =>
-      p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.category.toLowerCase().includes(searchQuery.toLowerCase()),
+      p.name.toLowerCase().includes(q) ||
+      p.category.toLowerCase().includes(q),
   );
+  const filteredBills = !q
+    ? billsInPeriod
+    : billsInPeriod.filter(
+        (b) =>
+          (b.tableName || "").toLowerCase().includes(q) ||
+          (b.paymentMethod === "transfer" ? "chuyển khoản" : "tiền mặt").includes(
+            q,
+          ) ||
+          (b.items || []).some((it) =>
+            (it.name || "").toLowerCase().includes(q),
+          ),
+      );
+  const showHeaderSearch = active !== "Nhân viên";
+  const searchPlaceholder =
+    active === "Quản lý bàn"
+      ? "Tìm tên bàn..."
+      : active === "Kho hàng"
+        ? "Tìm sản phẩm, danh mục..."
+        : active === "Doanh thu & Hóa đơn"
+          ? "Tìm theo tên bàn, món, thanh toán..."
+          : "Tìm tên mặt hàng...";
 
   const handleLogin = (user, token) => {
     sessionStorage.setItem("billiards_token", token);
@@ -163,14 +205,18 @@ function App() {
 
       <main>
         <header>
-          <div className="search">
-            <BieuTuong name="search" size={18} />
-            <input
-              placeholder="Tìm kiếm nhanh bàn, sản phẩm..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
+          {showHeaderSearch ? (
+            <div className="search">
+              <BieuTuong name="search" size={18} />
+              <input
+                placeholder={searchPlaceholder}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+          ) : (
+            <div style={{ flex: 1 }} />
+          )}
           <div className="header-right">
             <button
               onClick={() => setIsDarkMode(!isDarkMode)}
@@ -265,7 +311,8 @@ function App() {
 
           {active === "Doanh thu & Hóa đơn" && (
             <TrangDoanhThu
-              bills={billsInPeriod}
+              bills={filteredBills}
+              canEdit={isAdmin}
               tables={tables}
               products={products}
               onRefresh={fetchData}
@@ -273,7 +320,7 @@ function App() {
           )}
 
           {active === "Thống kê mặt hàng" && (
-            <TrangThongKe bills={billsInPeriod} />
+            <TrangThongKe bills={billsInPeriod} searchQuery={searchQuery} />
           )}
 
           {isAdmin && active === "Nhân viên" && (

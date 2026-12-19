@@ -1,4 +1,5 @@
 function ModalThemSuaBan({
+  busy = false,
   editingTable,
   handleSaveTable,
   setShowTableModal,
@@ -8,7 +9,7 @@ function ModalThemSuaBan({
   return (
     <div
       className="modal-backdrop"
-      onClick={() => setShowTableModal(false)}
+      onClick={() => !busy && setShowTableModal(false)}
     >
       <div
         className="bill-modal"
@@ -86,12 +87,17 @@ function ModalThemSuaBan({
         >
           <button
             className="secondary"
+            disabled={busy}
             onClick={() => setShowTableModal(false)}
           >
             Hủy
           </button>
-          <button className="primary" onClick={handleSaveTable}>
-            Lưu
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={handleSaveTable}
+          >
+            {busy ? "Đang lưu..." : "Lưu"}
           </button>
         </div>
       </div>

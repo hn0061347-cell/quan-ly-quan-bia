@@ -70,9 +70,11 @@ CREATE TABLE IF NOT EXISTS bills (
   duration_hours NUMERIC(10, 2) NOT NULL DEFAULT 0,
   table_fee      BIGINT NOT NULL DEFAULT 0,
   items_total    BIGINT NOT NULL DEFAULT 0,
-  total_amount   BIGINT NOT NULL DEFAULT 0
+  total_amount   BIGINT NOT NULL DEFAULT 0,
+  payment_method VARCHAR(20) NOT NULL DEFAULT 'cash'
 );
 ALTER TABLE bills ADD COLUMN IF NOT EXISTS hourly_rate INTEGER;
+ALTER TABLE bills ADD COLUMN IF NOT EXISTS payment_method VARCHAR(20) NOT NULL DEFAULT 'cash';
 
 -- Lịch sử sửa hóa đơn đã thanh toán, gắn với ca làm (attendance) của người sửa
 CREATE TABLE IF NOT EXISTS bill_edits (

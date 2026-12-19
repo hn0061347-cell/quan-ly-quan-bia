@@ -1,4 +1,5 @@
-function TrangThongKe({ bills }) {
+function TrangThongKe({ bills, searchQuery = "" }) {
+  const q = searchQuery.trim().toLowerCase();
   return (
     <div>
       <div style={{ marginBottom: "20px" }}>
@@ -30,8 +31,8 @@ function TrangThongKe({ bills }) {
             bill.items.forEach((item) => {
               const statKey =
                 item.productId != null
-                  ? `id:${item.productId}`
-                  : `name:${item.name}`;
+                  ? `id:${item.productId}:p:${item.price}`
+                  : `name:${item.name}:p:${item.price}`;
               if (!itemStats[statKey]) {
                 itemStats[statKey] = {
                   key: statKey,
@@ -47,9 +48,9 @@ function TrangThongKe({ bills }) {
           }
         });
 
-        const sortedItems = Object.values(itemStats).sort(
-          (a, b) => b.quantity - a.quantity,
-        );
+        const sortedItems = Object.values(itemStats)
+          .filter((it) => !q || it.name.toLowerCase().includes(q))
+          .sort((a, b) => b.quantity - a.quantity);
 
         return (
           <div
@@ -131,7 +132,7 @@ function TrangThongKe({ bills }) {
                         padding: "12px 20px",
                         textAlign: "right",
                         fontWeight: "bold",
-                        color: "#0b4f9c",
+                        color: "var(--accent)",
                       }}
                     >
                       {item.revenue.toLocaleString()}đ

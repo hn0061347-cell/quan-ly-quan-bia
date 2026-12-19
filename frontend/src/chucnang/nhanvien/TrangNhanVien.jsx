@@ -300,7 +300,7 @@ function TrangNhanVien({ currentUser, ky }) {
                 </td>
                 <td style={{ ...td, textAlign: "right" }}>
                   <button
-                    style={linkBtn("#0b4f9c")}
+                    style={linkBtn("var(--accent)")}
                     onClick={() => {
                       setEditingUser(u.id);
                       setUserForm({

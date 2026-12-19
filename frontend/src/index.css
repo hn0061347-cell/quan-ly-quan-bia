@@ -15,6 +15,8 @@
   --bg-card: #ffffff;
   --bg-sub: #f8fafc;
   --bg-hover: #f1f5f9;
+  --bg-active: #dbeafe;
+  --accent: #0b4f9c;
   --text-main: #14243a;
   --text-sub: #64748b;
   --text-muted: #94a3b8;
@@ -27,6 +29,8 @@ body.dark {
   --bg-card: #1e293b;
   --bg-sub: #0f172a;
   --bg-hover: #334155;
+  --bg-active: rgba(59, 130, 246, 0.24);
+  --accent: #60a5fa;
   --text-main: #f8fafc;
   --text-sub: #94a3b8;
   --text-muted: #64748b;
@@ -296,7 +300,9 @@ header {
 .card-top {
   display: flex;
   align-items: center;
-  padding: 11px 12px 3px;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 11px 12px 6px;
 }
 .table-number {
   width: 27px;
@@ -430,7 +436,7 @@ header {
 .receipt-brand strong {
   font-size: 15px;
   letter-spacing: 1.5px;
-  color: #0e4e92;
+  color: var(--accent);
 }
 .receipt-table {
   display: flex;
@@ -470,7 +476,7 @@ header {
   margin-top: 3px;
   border-top: 1px solid var(--border-color);
   font-size: 15px;
-  color: #0c4f97;
+  color: var(--accent);
 }
 .totals > strong span {
   font-size: 11px;
@@ -524,6 +530,17 @@ header {
   padding: 12px;
   border: 1px solid var(--border-color);
   border-radius: 8px;
+}
+.bills-list {
+  padding: 10px 20px;
+  display: grid;
+  gap: 10px;
+  max-height: 460px;
+  overflow-y: auto;
+}
+.bo-loc-label {
+  margin-left: auto;
+  font-size: 14px;
 }
 .status-banner {
   display: flex;
@@ -692,6 +709,16 @@ button:disabled {
     width: 100%;
     max-width: 100%;
     padding: 14px 12px;
+  }
+  .bills-list {
+    padding: 10px 12px;
+    max-height: none;
+    overflow-y: visible;
+  }
+  .bo-loc-label {
+    margin-left: 0;
+    width: 100%;
+    font-size: 13px;
   }
 }
 
