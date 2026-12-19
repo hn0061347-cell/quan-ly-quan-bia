@@ -451,7 +451,11 @@ function TrangQuanLyBan({
                     }}
                   >
                     <span style={{ color: "var(--text-sub)" }}>
-                      Đồ ăn/Nước:
+                      Đồ ăn/Nước
+                      {table.items?.length > 0
+                        ? ` (${table.items.reduce((s, it) => s + it.quantity, 0)} món)`
+                        : ""}
+                      :
                     </span>
                     <strong style={{ color: "#0b4f9c" }}>
                       {itemsTotal.toLocaleString()}đ
@@ -488,7 +492,7 @@ function TrangQuanLyBan({
                         setActiveOrderTable(table);
                       }}
                     >
-                      + Gọi món
+                      {table.items?.length > 0 ? "Gọi / Sửa món" : "+ Gọi món"}
                     </button>
                     <button
                       className="checkout"
@@ -561,6 +565,7 @@ function TrangQuanLyBan({
         <ModalGoiMon
           activeOrderTable={activeOrderTable}
           categories={categories}
+          handleAddOrder={handleAddOrder}
           handleAddOrderClick={handleAddOrderClick}
           handleOrderInputChange={handleOrderInputChange}
           orderCategoryFilter={orderCategoryFilter}

@@ -3,6 +3,7 @@ import BieuTuong from "../../thanhphan/BieuTuong";
 function ModalGoiMon({
   activeOrderTable,
   categories,
+  handleAddOrder,
   handleAddOrderClick,
   handleOrderInputChange,
   orderCategoryFilter,
@@ -14,6 +15,12 @@ function ModalGoiMon({
   setOrderSearchQuery,
   updateQuantityInput,
 }) {
+  const orderedItems = activeOrderTable.items || [];
+  const orderedTotal = orderedItems.reduce(
+    (sum, it) => sum + it.price * it.quantity,
+    0,
+  );
+
   return (
     <div
       className="modal-backdrop"
@@ -69,6 +76,162 @@ function ModalGoiMon({
             ×
           </button>
         </div>
+
+        {/* DANH SÁCH MÓN ĐÃ GỌI TẠI BÀN (TĂNG / GIẢM / XÓA) */}
+        {orderedItems.length > 0 && (
+          <div
+            style={{
+              background: "var(--bg-sub)",
+              border: "1px solid var(--border-color)",
+              borderRadius: "10px",
+              padding: "12px",
+              marginBottom: "14px",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: "8px",
+                fontSize: "12px",
+              }}
+            >
+              <strong style={{ color: "var(--text-main)" }}>
+                Món đã gọi ({orderedItems.reduce((s, it) => s + it.quantity, 0)})
+              </strong>
+              <strong style={{ color: "#0b4f9c" }}>
+                Tổng: {orderedTotal.toLocaleString()}đ
+              </strong>
+            </div>
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "6px",
+                maxHeight: "150px",
+                overflowY: "auto",
+                paddingRight: "2px",
+              }}
+            >
+              {orderedItems.map((item) => (
+                <div
+                  key={item.productId}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "10px",
+                    padding: "6px 10px",
+                    borderRadius: "6px",
+                    background: "var(--bg-card)",
+                    border: "1px solid var(--border-color)",
+                    fontSize: "13px",
+                  }}
+                >
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontWeight: "600",
+                        color: "var(--text-main)",
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
+                    >
+                      {item.name}
+                    </div>
+                    <small style={{ color: "var(--text-muted)", fontSize: "11px" }}>
+                      {item.price.toLocaleString()}đ / món
+                    </small>
+                  </div>
+
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      background: "var(--bg-body)",
+                      borderRadius: "6px",
+                      border: "1px solid var(--border-color)",
+                    }}
+                  >
+                    <button
+                      onClick={() => handleAddOrder(item.productId, -1)}
+                      title="Giảm 1 (tự hoàn tồn kho)"
+                      style={{
+                        width: "28px",
+                        height: "28px",
+                        background: "transparent",
+                        border: "none",
+                        color: "var(--text-main)",
+                        fontSize: "15px",
+                        fontWeight: "bold",
+                        cursor: "pointer",
+                      }}
+                    >
+                      -
+                    </button>
+                    <span
+                      style={{
+                        minWidth: "26px",
+                        textAlign: "center",
+                        fontWeight: "700",
+                        color: "var(--text-main)",
+                      }}
+                    >
+                      {item.quantity}
+                    </span>
+                    <button
+                      onClick={() => handleAddOrder(item.productId, 1)}
+                      title="Tăng 1"
+                      style={{
+                        width: "28px",
+                        height: "28px",
+                        background: "transparent",
+                        border: "none",
+                        color: "var(--text-main)",
+                        fontSize: "15px",
+                        fontWeight: "bold",
+                        cursor: "pointer",
+                      }}
+                    >
+                      +
+                    </button>
+                  </div>
+
+                  <strong
+                    style={{
+                      minWidth: "78px",
+                      textAlign: "right",
+                      color: "#0b4f9c",
+                      fontSize: "13px",
+                    }}
+                  >
+                    {(item.price * item.quantity).toLocaleString()}đ
+                  </strong>
+
+                  <button
+                    onClick={() =>
+                      handleAddOrder(item.productId, -item.quantity)
+                    }
+                    title="Xóa món khỏi bàn (tự hoàn tồn kho)"
+                    style={{
+                      border: 0,
+                      background: "transparent",
+                      color: "#dc2626",
+                      cursor: "pointer",
+                      padding: "4px",
+                      display: "flex",
+                      alignItems: "center",
+                    }}
+                  >
+                    <BieuTuong name="trash" size={15} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* THANH TÌM KIẾM TRONG MODAL */}
         <div
